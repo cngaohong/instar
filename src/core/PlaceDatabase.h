@@ -20,11 +20,16 @@ struct PlaceEntry {
 
     // "北京 · 中国（北京市）"
     std::string displayName() const;
+    // 英文显示："Beijing · China (Beijing Shi)"，城市用 ascii/拼音，国家英译。
+    std::string displayNameEnglish() const;
 
     // load() 生成的小写检索键：ascii \x1f city \x1f country \x1f admin。
     // 放在这里是为了避免每次检索都重新转小写（乡镇级数据有十几万条）。
     std::string key;
 };
+
+// 国家/地区中文名 → 英文名；找不到返回 nullptr。供界面非中文模式显示地点。
+const char* countryNameEnglish(const std::string& country);
 
 // 离线地名库：从 data/cities.csv 读取，支持模糊检索（含汉字转拼音）。
 //

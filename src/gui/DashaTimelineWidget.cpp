@@ -7,6 +7,7 @@
 #include <QPen>
 #include <QToolTip>
 
+#include "I18n.h"
 #include "core/DateTimeUtils.h"
 
 namespace {
@@ -22,15 +23,35 @@ constexpr int kBottomHint = 22;
 
 QString fullName(jyotish::Planet lord) {
     switch (lord) {
-        case jyotish::Planet::Sun: return "太阳";
-        case jyotish::Planet::Moon: return "月亮";
-        case jyotish::Planet::Mercury: return "水星";
-        case jyotish::Planet::Venus: return "金星";
-        case jyotish::Planet::Mars: return "火星";
-        case jyotish::Planet::Jupiter: return "木星";
-        case jyotish::Planet::Saturn: return "土星";
-        case jyotish::Planet::Rahu: return "罗睺";
-        case jyotish::Planet::Ketu: return "计都";
+        case jyotish::Planet::Sun: return I18n::tr("太阳");
+        case jyotish::Planet::Moon: return I18n::tr("月亮");
+        case jyotish::Planet::Mercury: return I18n::tr("水星");
+        case jyotish::Planet::Venus: return I18n::tr("金星");
+        case jyotish::Planet::Mars: return I18n::tr("火星");
+        case jyotish::Planet::Jupiter: return I18n::tr("木星");
+        case jyotish::Planet::Saturn: return I18n::tr("土星");
+        case jyotish::Planet::Rahu: return I18n::tr("罗睺");
+        case jyotish::Planet::Ketu: return I18n::tr("计都");
+        default: return "?";
+    }
+}
+
+// 时间条上的行星缩写：中文用单字（日月火…），其它语言用两字母（Su/Mo/Ma…），
+// 窄格子也放得下。
+QString shortName(jyotish::Planet lord) {
+    if (I18n::language() == I18n::Language::Chinese) {
+        return QString::fromStdString(jyotish::DashaTimeline::shortLabel(lord));
+    }
+    switch (lord) {
+        case jyotish::Planet::Sun: return "Su";
+        case jyotish::Planet::Moon: return "Mo";
+        case jyotish::Planet::Mercury: return "Me";
+        case jyotish::Planet::Venus: return "Ve";
+        case jyotish::Planet::Mars: return "Ma";
+        case jyotish::Planet::Jupiter: return "Ju";
+        case jyotish::Planet::Saturn: return "Sa";
+        case jyotish::Planet::Rahu: return "Ra";
+        case jyotish::Planet::Ketu: return "Ke";
         default: return "?";
     }
 }
@@ -100,7 +121,9 @@ QString DashaTimelineWidget::dateText(double jd) const {
 }
 
 QString DashaTimelineWidget::titleText(jyotish::Planet lord) const {
-    return fullName(lord) + "大运";
+    // 中文「月亮大运」连写；拉丁文字之间要有空格，否则会拼成 MoonMahadasha。
+    if (I18n::language() == I18n::Language::Chinese) return fullName(lord) + I18n::tr("大运");
+    return fullName(lord) + " " + I18n::tr("大运");
 }
 
 void DashaTimelineWidget::layoutSegments() {
@@ -144,25 +167,32 @@ int DashaTimelineWidget::segmentAt(const QPoint& point) const {
 QString DashaTimelineWidget::segmentTooltip(const Segment& segment) const {
     if (segment.level == 1) {
         const auto& node = report_.mahadashas[segment.index];
-        return QString("%1\n%2 → %3（%4 年）\n自身中运：%5 → %6")
-            .arg(titleText(node.lord))
-            .arg(dateText(node.startJulianDay))
-            .arg(dateText(node.endJulianDay))
-            .arg(node.lengthDays() / jyotish::DashaTimeline::kJulianYear, 0, 'f', 1)
-            .arg(node.children.empty() ? "-" : titleText(node.children.front().lord))
-            .arg(node.children.empty() ? "-" : dateText(node.children.back().endJulianDay));
+        const QString years = QString::number(
+            node.lengthDays() / jyotish::DashaTimeline::kJulianYear, 'f', 1);
+        const QString childTitle = node.children.empty() ? QString("-")
+                                                         : titleText(node.children.front().lord);
+        const QString childEnd = node.children.empty() ? QString("-")
+                                                       : dateText(node.children.back().endJulianDay);
+        return QString("%1\n%2 → %3" + I18n::tr("（%4 年）"))
+                   .arg(titleText(node.lord))
+                   .arg(dateText(node.startJulianDay))
+                   .arg(dateText(node.endJulianDay))
+                   .arg(years)
+               + "\n" + I18n::tr("自身中运：%1 → %2").arg(childTitle, childEnd);
     }
     if (selected_ < 0 || selected_ >= static_cast<int>(report_.mahadashas.size())) return QString();
     const auto& maha = report_.mahadashas[selected_];
     if (segment.index >= static_cast<int>(maha.children.size())) return QString();
     const auto& antars = maha.children;
     const auto& node = antars[segment.index];
-    return QString("%1 · 中运 %2\n%3 → %4（%5 年）")
-        .arg(titleText(maha.lord))
-        .arg(fullName(node.lord))
-        .arg(dateText(node.startJulianDay))
-        .arg(dateText(node.endJulianDay))
-        .arg(node.lengthDays() / jyotish::DashaTimeline::kJulianYear, 0, 'f', 2);
+    const QString years = QString::number(
+        node.lengthDays() / jyotish::DashaTimeline::kJulianYear, 'f', 2);
+    const QString antarLabel = QString(I18n::tr(" · 中运 %2")).arg(fullName(node.lord));
+    return QString("%1" + antarLabel + "\n%2 → %3" + I18n::tr("（%4 年）"))
+               .arg(titleText(maha.lord))
+               .arg(dateText(node.startJulianDay))
+               .arg(dateText(node.endJulianDay))
+               .arg(years);
 }
 
 void DashaTimelineWidget::paintEvent(QPaintEvent*) {
@@ -172,7 +202,7 @@ void DashaTimelineWidget::paintEvent(QPaintEvent*) {
 
     if (!hasReport_) {
         painter.setPen(QColor(120, 120, 120));
-        painter.drawText(rect(), Qt::AlignCenter, "尚未计算大运");
+        painter.drawText(rect(), Qt::AlignCenter, I18n::tr("尚未计算大运"));
         return;
     }
 
@@ -222,12 +252,12 @@ void DashaTimelineWidget::paintEvent(QPaintEvent*) {
         painter.setPen(pen);
         painter.drawRoundedRect(r, 3, 3);
 
-        const QString shortName = QString::fromStdString(jyotish::DashaTimeline::shortLabel(node.lord));
+        const QString shortText = shortName(node.lord);
         painter.setPen(QColor(45, 45, 45));
         if (segment.level == 1) {
             if (r.width() >= 26) {
                 painter.setFont(lordFont);
-                painter.drawText(r.adjusted(0, 2, 0, -14), Qt::AlignCenter, shortName);
+                painter.drawText(r.adjusted(0, 2, 0, -14), Qt::AlignCenter, shortText);
             }
             if (r.width() >= 34) {
                 painter.setFont(smallFont);
@@ -239,7 +269,7 @@ void DashaTimelineWidget::paintEvent(QPaintEvent*) {
         } else {
             if (r.width() >= 14) {
                 painter.setFont(baseFont);
-                painter.drawText(r, Qt::AlignCenter, shortName);
+                painter.drawText(r, Qt::AlignCenter, shortText);
             }
         }
     };
@@ -274,17 +304,17 @@ void DashaTimelineWidget::paintEvent(QPaintEvent*) {
     painter.setPen(QColor(130, 130, 130));
     const QRect hintRect(kLeftMargin, kBar2Top + kBar2Height + 2, width() - 2 * kLeftMargin,
                          kBottomHint);
-    QString hint = QString("点击大运可切换下方中运 · 红框 = 参考日期所处周期　%1 → %2")
+    QString hint = I18n::tr("点击大运可切换下方中运 · 红框 = 参考日期所处周期　%1 → %2")
                        .arg(dateText(viewStart_))
                        .arg(dateText(viewEnd_));
     if (selected_ >= 0 && selected_ < static_cast<int>(report_.mahadashas.size())) {
-        hint += QString("　查看：%1").arg(titleText(report_.mahadashas[selected_].lord));
+        hint += I18n::tr("　查看：%1").arg(titleText(report_.mahadashas[selected_].lord));
     }
     painter.drawText(hintRect, Qt::AlignLeft | Qt::AlignVCenter, hint);
 
     painter.setPen(QColor(170, 55, 45));
     painter.drawText(hintRect, Qt::AlignRight | Qt::AlignVCenter,
-                     QString("参考 %1").arg(dateText(report_.referenceJulianDay)));
+                     I18n::tr("参考 %1").arg(dateText(report_.referenceJulianDay)));
 }
 
 void DashaTimelineWidget::mousePressEvent(QMouseEvent* event) {

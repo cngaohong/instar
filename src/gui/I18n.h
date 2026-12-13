@@ -19,6 +19,10 @@ public:
     static QString tr(const QString& source);
     static QString languageName(Language language);
 
+    // 地点显示名本地化：把"城市 · 中国（行政区）"在英文模式下转为
+    // "City · China (admin)"（城市与行政区用拼音、国家英译）；中文模式原样返回。
+    static QString placeLabel(const QString& chineseLabel);
+
     // 递归翻译一个窗口上的全部可见文案（菜单、标签、按钮、页签、表头等）。
     static void apply(QWidget* root);
     // 弹出式菜单不在窗口树里，显示前单独翻译。

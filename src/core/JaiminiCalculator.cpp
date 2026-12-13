@@ -37,6 +37,21 @@ std::string planetLabel(Planet planet) {
     }
 }
 
+std::string planetLabelEn(Planet planet) {
+    switch (planet) {
+        case Planet::Sun: return "Sun";
+        case Planet::Moon: return "Moon";
+        case Planet::Mercury: return "Mercury";
+        case Planet::Venus: return "Venus";
+        case Planet::Mars: return "Mars";
+        case Planet::Jupiter: return "Jupiter";
+        case Planet::Saturn: return "Saturn";
+        case Planet::Rahu: return "Rahu";
+        case Planet::Ketu: return "Ketu";
+        default: return "Ascendant";
+    }
+}
+
 // 动宫 4/7/10、定宫 5/8/11、双宫 3/6/9（从该星座顺数）。
 std::vector<int> aspectSigns(int sign) {
     std::vector<int> offsets;
@@ -99,20 +114,28 @@ JaiminiReport JaiminiCalculator::compute(const NatalChart& chart) {
             report.yogas.push_back({
                 "王臣瑜伽（Raja Yoga）", "Raja Yoga",
                 "事业 Karaka " + planetLabel(amatya) + "位于自性 Karaka " +
-                    planetLabel(atma) + "第 " + std::to_string(amFromAk) + " 宫（角宫）"});
+                    planetLabel(atma) + "第 " + std::to_string(amFromAk) + " 宫（角宫）",
+                "Amatyakaraka " + planetLabelEn(amatya) + " is in house " +
+                    std::to_string(amFromAk) + " from the Atmakaraka " +
+                    planetLabelEn(atma) + " (a kendra)"});
         }
         const int akFromAsc = houseOf(asc, akSign);
         if (isKendra(akFromAsc)) {
             report.yogas.push_back({
                 "自性居角（Atmakaraka in Kendra）", "Atmakaraka in Kendra",
                 "自性 Karaka " + planetLabel(atma) + "居本命第 " +
-                    std::to_string(akFromAsc) + " 宫，灵魂课题显化于外在生活"});
+                    std::to_string(akFromAsc) + " 宫，灵魂课题显化于外在生活",
+                "Atmakaraka " + planetLabelEn(atma) + " is in house " +
+                    std::to_string(akFromAsc) +
+                    " of the natal chart; the soul's lesson shows in outer life"});
         }
         const int akFromAmatya = houseOf(amSign, akSign);
         if (akFromAmatya == 10) {
             report.yogas.push_back({
                 "事业瑜伽（Karma Yoga）", "Karmakarta Yoga",
-                "自性 Karaka 位于事业 Karaka 的第 10 宫，职业与自我实现相互支撑"});
+                "自性 Karaka 位于事业 Karaka 的第 10 宫，职业与自我实现相互支撑",
+                "The Atmakaraka falls in the 10th house from the Amatyakaraka; "
+                "career and self-realisation support each other"});
         }
     }
     return report;

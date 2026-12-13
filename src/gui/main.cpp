@@ -1,15 +1,90 @@
+#include <QAbstractButton>
+#include <QAction>
 #include <QApplication>
+#include <QComboBox>
 #include <QCommandLineParser>
 #include <QDate>
 #include <QDialog>
+#include <QFile>
 #include <QIcon>
+#include <QLabel>
+#include <QMenu>
 #include <QPushButton>
+#include <QStatusBar>
 #include <QTabWidget>
+#include <QTableWidget>
+#include <QTextStream>
 #include <QTimer>
+#include <QTreeWidget>
+#include <QTreeWidgetItemIterator>
 
 #include "MainWindow.h"
 #include "core/DataPath.h"
 #include "core/EphemerisPath.h"
+
+namespace {
+
+// 是否含中日韩统一表意文字（开发期检查英文界面是否还有中文残留）。
+bool hasCjk(const QString& text) {
+    for (const QChar c : text) {
+        const ushort code = c.unicode();
+        if (code >= 0x3400 && code <= 0x9FFF) return true;
+    }
+    return false;
+}
+
+// 把窗口上仍含中文的文案全部导出，便于逐个补齐 I18n 表。
+void dumpChineseText(QWidget* root, const QString& path) {
+    QStringList out;
+    auto add = [&out](const QString& where, const QString& text) {
+        if (!text.isEmpty() && hasCjk(text)) out << where + "\t" + text;
+    };
+    for (QAction* action : root->findChildren<QAction*>()) add("action", action->text());
+    for (QLabel* label : root->findChildren<QLabel*>()) add("label:" + label->objectName(), label->text());
+    for (QAbstractButton* button : root->findChildren<QAbstractButton*>()) add("button", button->text());
+    for (QMenu* menu : root->findChildren<QMenu*>()) add("menu", menu->title());
+    for (QTabWidget* tabs : root->findChildren<QTabWidget*>()) {
+        for (int i = 0; i < tabs->count(); ++i) add("tab", tabs->tabText(i));
+    }
+    for (QComboBox* combo : root->findChildren<QComboBox*>()) {
+        for (int i = 0; i < combo->count(); ++i) {
+            add("combo:" + combo->objectName(), combo->itemText(i));
+        }
+    }
+    for (QTableWidget* table : root->findChildren<QTableWidget*>()) {
+        for (int column = 0; column < table->columnCount(); ++column) {
+            if (QTableWidgetItem* item = table->horizontalHeaderItem(column)) {
+                add("header:" + table->objectName(), item->text());
+            }
+        }
+        for (int row = 0; row < table->rowCount(); ++row) {
+            for (int column = 0; column < table->columnCount(); ++column) {
+                if (QTableWidgetItem* item = table->item(row, column)) {
+                    add(QString("cell:%1[%2,%3]").arg(table->objectName()).arg(row).arg(column),
+                        item->text());
+                }
+            }
+        }
+    }
+    for (QTreeWidget* tree : root->findChildren<QTreeWidget*>()) {
+        for (QTreeWidgetItemIterator it(tree); *it != nullptr; ++it) {
+            for (int column = 0; column < tree->columnCount(); ++column) {
+                add("tree:" + tree->objectName(), (*it)->text(column));
+            }
+        }
+    }
+    if (root->windowTitle().size() > 0) add("window", root->windowTitle());
+    if (auto* main = qobject_cast<MainWindow*>(root)) {
+        add("status", main->statusBar()->currentMessage());
+    }
+    QFile file(path);
+    if (file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        QTextStream stream(&file);
+        stream << out.join("\n") << "\n";
+    }
+}
+
+}  // namespace
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
@@ -85,6 +160,21 @@ int main(int argc, char* argv[]) {
     if (parser.isSet("input")) {
         QTimer::singleShot(0, &window, [&window] { window.openBirthDialog(); });
     }
+    // 开发用：JYOTISH_SHOT_DIALOG=<路径> 打开出生资料对话框后抓图退出，便于核对文案。
+    if (qEnvironmentVariableIsSet("JYOTISH_SHOT_DIALOG")) {
+        const QString path = qEnvironmentVariable("JYOTISH_SHOT_DIALOG") + "-dialog.png";
+        QTimer::singleShot(900, [path] {
+            for (QWidget* widget : QApplication::topLevelWidgets()) {
+                auto* dialog = qobject_cast<QDialog*>(widget);
+                if (dialog == nullptr || !dialog->isVisible()) continue;
+                dialog->grab().save(path);
+                dialog->reject();  // 结束模态循环，让应用正常退出
+                QCoreApplication::quit();
+                return;
+            }
+        });
+        window.openBirthDialog();
+    }
     // 开发用：JYOTISH_SHOT_BOOKS=<路径> 单独抓「推荐书籍」星图书单，抓完即退。
     if (qEnvironmentVariableIsSet("JYOTISH_SHOT_BOOKS")) {
         const QString path = qEnvironmentVariable("JYOTISH_SHOT_BOOKS") + "-books.png";
@@ -113,6 +203,15 @@ int main(int argc, char* argv[]) {
         if (qEnvironmentVariableIntValue("JYOTISH_SHOT_QUERY") != 0) {
             if (auto* tabs = window.findChild<QTabWidget*>("epheTabs")) tabs->setCurrentIndex(2);
         }
+        // 开发用：JYOTISH_SHOT_TAB=<序号> 先把主数据页切到指定标签（0=行星 …）再抓图。
+        if (qEnvironmentVariableIsSet("JYOTISH_SHOT_TAB")) {
+            const int shotTab = qEnvironmentVariableIntValue("JYOTISH_SHOT_TAB");
+            if (auto* tabs = window.findChild<QWidget*>("dataTabs")) {
+                if (auto* tabWidget = qobject_cast<QTabWidget*>(tabs)) {
+                    tabWidget->setCurrentIndex(shotTab);
+                }
+            }
+        }
         if (clickNow) {
             QTimer::singleShot(850, &window, [&window] {
                 if (auto* button = window.findChild<QPushButton*>("transitNowButton")) {
@@ -134,6 +233,20 @@ int main(int argc, char* argv[]) {
                                window.grab().save(path);
                                QCoreApplication::quit();
                            });
+    }
+    // 开发用：JYOTISH_DUMP_TEXT=<文件> 把窗口上仍含中文的文案导出后退出。
+    if (qEnvironmentVariableIsSet("JYOTISH_DUMP_TEXT")) {
+        const QString path = qEnvironmentVariable("JYOTISH_DUMP_TEXT");
+        const QString tabArg = qEnvironmentVariable("JYOTISH_SHOT_TAB");
+        QTimer::singleShot(1200, &window, [&window, path, tabArg] {
+            if (!tabArg.isEmpty()) {
+                if (auto* tabs = window.findChild<QTabWidget*>("dataTabs")) {
+                    tabs->setCurrentIndex(tabArg.toInt());
+                }
+            }
+            dumpChineseText(&window, path);
+            QCoreApplication::quit();
+        });
     }
     return app.exec();
 }

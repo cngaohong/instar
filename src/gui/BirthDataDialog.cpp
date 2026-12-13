@@ -27,6 +27,7 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
+#include "I18n.h"
 #include "core/Ayanamsa.h"
 #include "core/Coordinate.h"
 
@@ -45,14 +46,14 @@ QString formatOffset(int offsetSeconds) {
 }
 
 QString hemisphereText(bool latitude, bool positive) {
-    if (latitude) return positive ? "N 北纬" : "S 南纬";
-    return positive ? "E 东经" : "W 西经";
+    if (latitude) return positive ? I18n::tr("N 北纬") : I18n::tr("S 南纬");
+    return positive ? I18n::tr("E 东经") : I18n::tr("W 西经");
 }
 
 QString placeHintText() {
     const std::size_t total = jyotish::PlaceDatabase::instance().size();
-    if (total == 0) return "地名库未加载：可直接输入地名，再手工填写下面的经纬度。";
-    return QString("边输入边检索（中文 / 拼音 / 英文，含乡镇级，共 %1 条）；"
+    if (total == 0) return I18n::tr("地名库未加载：可直接输入地名，再手工填写下面的经纬度。");
+    return I18n::tr("边输入边检索（中文 / 拼音 / 英文，含乡镇级，共 %1 条）；"
                    "选中条目后经纬度与时区自动填好，也可以只手工填坐标。")
         .arg(static_cast<qulonglong>(total));
 }
@@ -60,7 +61,7 @@ QString placeHintText() {
 // 列表里的一行：地名 · 国家（行政区）　48.20N　124.58E
 QString placeRowText(const jyotish::PlaceEntry& entry) {
     return QString("%1　%2°%3　%4°%5")
-        .arg(QString::fromStdString(entry.displayName()))
+        .arg(I18n::placeLabel(QString::fromStdString(entry.displayName())))
         .arg(std::fabs(entry.latitude), 0, 'f', 2)
         .arg(entry.latitude < 0 ? "S" : "N")
         .arg(std::fabs(entry.longitude), 0, 'f', 2)
@@ -72,7 +73,7 @@ QString placeRowText(const jyotish::PlaceEntry& entry) {
 BirthDataDialog::BirthDataDialog(const jyotish::BirthData& data, const QString& placeLabel,
                                  const QString& timezoneId, QWidget* parent)
     : QDialog(parent), placeLabel_(placeLabel), timezoneId_(timezoneId) {
-    setWindowTitle("出生资料");
+    setWindowTitle(I18n::tr("出生资料"));
     setMinimumWidth(620);
 
     auto* mainLayout = new QVBoxLayout(this);
@@ -87,21 +88,21 @@ BirthDataDialog::BirthDataDialog(const jyotish::BirthData& data, const QString& 
     timeEdit_ = new QTimeEdit(QTime(data.hour, data.minute, static_cast<int>(data.second)), this);
     timeEdit_->setObjectName("birthTime");
     timeEdit_->setDisplayFormat("HH:mm:ss");
-    timeRow->addWidget(new QLabel("出生日期", this));
+    timeRow->addWidget(new QLabel(I18n::tr("出生日期"), this));
     timeRow->addWidget(dateEdit_);
     timeRow->addSpacing(12);
-    timeRow->addWidget(new QLabel("出生时间", this));
+    timeRow->addWidget(new QLabel(I18n::tr("出生时间"), this));
     timeRow->addWidget(timeEdit_);
     timeRow->addStretch(1);
     mainLayout->addLayout(timeRow);
 
     // 地名：普通输入框 + 弹出候选列表（不用可编辑 QComboBox，
     // 因为每敲一个字就重建列表会把输入法正在拼的字和光标状态一起清掉）。
-    auto* placeBox = new QGroupBox("出生地（直接输入地名，列表里点选即带出经纬度与时区）", this);
+    auto* placeBox = new QGroupBox(I18n::tr("出生地（直接输入地名，列表里点选即带出经纬度与时区）"), this);
     auto* placeLayout = new QVBoxLayout(placeBox);
     placeEdit_ = new QLineEdit(placeBox);
     placeEdit_->setObjectName("placeEdit");
-    placeEdit_->setPlaceholderText("任意输入，如：北京 / 拉哈镇 / 讷河 / Shanghai / New York（也可只填坐标）");
+    placeEdit_->setPlaceholderText(I18n::tr("任意输入，如：北京 / 拉哈镇 / 讷河 / Shanghai / New York（也可只填坐标）"));
     placeEdit_->setClearButtonEnabled(true);
     placeEdit_->setMinimumWidth(460);
     placeEdit_->installEventFilter(this);
@@ -128,10 +129,10 @@ BirthDataDialog::BirthDataDialog(const jyotish::BirthData& data, const QString& 
     mainLayout->addWidget(placeBox);
 
     refillPlaces(QString());
-    if (!placeLabel_.isEmpty()) placeEdit_->setText(placeLabel_);
+    if (!placeLabel_.isEmpty()) placeEdit_->setText(I18n::placeLabel(placeLabel_));
 
     // 经纬度（度分秒）
-    auto* coordinateBox = new QGroupBox("经纬度（度分秒）", this);
+    auto* coordinateBox = new QGroupBox(I18n::tr("经纬度（度分秒）"), this);
     auto* coordinateForm = new QFormLayout(coordinateBox);
 
     auto buildDmsRow = [this](int maxDegrees, bool latitude, QSpinBox*& degrees, QSpinBox*& minutes,
@@ -165,25 +166,25 @@ BirthDataDialog::BirthDataDialog(const jyotish::BirthData& data, const QString& 
         return row;
     };
 
-    coordinateForm->addRow("纬度",
+    coordinateForm->addRow(I18n::tr("纬度"),
                            buildDmsRow(90, true, latitudeDegrees_, latitudeMinutes_,
                                        latitudeSeconds_, latitudeHemisphere_));
-    coordinateForm->addRow("经度",
+    coordinateForm->addRow(I18n::tr("经度"),
                            buildDmsRow(180, false, longitudeDegrees_, longitudeMinutes_,
                                        longitudeSeconds_, longitudeHemisphere_));
     mainLayout->addWidget(coordinateBox);
 
     // 时区
-    auto* zoneBox = new QGroupBox("时区", this);
+    auto* zoneBox = new QGroupBox(I18n::tr("时区"), this);
     auto* zoneLayout = new QVBoxLayout(zoneBox);
     auto* zoneRow = new QHBoxLayout();
-    manualTimezone_ = new QCheckBox("手动指定", zoneBox);
+    manualTimezone_ = new QCheckBox(I18n::tr("手动指定"), zoneBox);
     manualTimezone_->setObjectName("manualTimezone");
     timezoneSpin_ = new QDoubleSpinBox(zoneBox);
     timezoneSpin_->setRange(-12.0, 14.0);
     timezoneSpin_->setDecimals(2);
     timezoneSpin_->setSingleStep(0.5);
-    timezoneSpin_->setSuffix(" 小时");
+    timezoneSpin_->setSuffix(I18n::tr(" 小时"));
     timezoneSpin_->setEnabled(false);
     zoneRow->addWidget(manualTimezone_);
     zoneRow->addWidget(timezoneSpin_);
@@ -197,7 +198,7 @@ BirthDataDialog::BirthDataDialog(const jyotish::BirthData& data, const QString& 
     mainLayout->addWidget(zoneBox);
 
     // 岁差
-    auto* ayanamsaBox = new QGroupBox("岁差（Ayanamsa）", this);
+    auto* ayanamsaBox = new QGroupBox(I18n::tr("岁差（Ayanamsa）"), this);
     auto* ayanamsaForm = new QFormLayout(ayanamsaBox);
     ayanamsaCombo_ = new QComboBox(ayanamsaBox);
     ayanamsaCombo_->setObjectName("ayanamsaCombo");
@@ -207,12 +208,12 @@ BirthDataDialog::BirthDataDialog(const jyotish::BirthData& data, const QString& 
                                     QString::fromUtf8(info.name), Qt::ToolTipRole);
     }
     ayanamsaCombo_->setCurrentIndex(static_cast<int>(data.ayanamsa));
-    ayanamsaForm->addRow("恒星黄道基准", ayanamsaCombo_);
+    ayanamsaForm->addRow(I18n::tr("恒星黄道基准"), ayanamsaCombo_);
     mainLayout->addWidget(ayanamsaBox);
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-    buttons->button(QDialogButtonBox::Ok)->setText("确定");
-    buttons->button(QDialogButtonBox::Cancel)->setText("取消");
+    buttons->button(QDialogButtonBox::Ok)->setText(I18n::tr("确定"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(I18n::tr("取消"));
     mainLayout->addWidget(buttons);
 
     connect(buttons, &QDialogButtonBox::accepted, this, &BirthDataDialog::accept);
@@ -237,6 +238,7 @@ BirthDataDialog::BirthDataDialog(const jyotish::BirthData& data, const QString& 
 
     pushDmsToEditors(data.latitude, data.longitude);
     refreshTimezone();
+    I18n::apply(this);
 }
 
 void BirthDataDialog::onPlaceTextEdited(const QString& text) {
@@ -255,7 +257,7 @@ void BirthDataDialog::refillPlaces(const QString& query) {
     placeList_->clear();
     const QString trimmed = query.trimmed();
     if (trimmed.isEmpty()) {
-        auto* hint = new QListWidgetItem("输入地名后这里显示候选，例如：北京 / 拉哈镇 / Nanning / Paris",
+        auto* hint = new QListWidgetItem(I18n::tr("输入地名后这里显示候选，例如：北京 / 拉哈镇 / Nanning / Paris"),
                                          placeList_);
         hint->setFlags(Qt::NoItemFlags);
         hint->setForeground(QColor(0x99, 0x99, 0x99));
@@ -273,14 +275,14 @@ void BirthDataDialog::refillPlaces(const QString& query) {
 
     if (placeResults_.isEmpty()) {
         auto* hint = new QListWidgetItem(
-            QString("未找到「%1」，可直接用这个名字并手工填经纬度").arg(trimmed), placeList_);
+            I18n::tr("未找到「%1」，可直接用这个名字并手工填经纬度").arg(trimmed), placeList_);
         hint->setFlags(Qt::NoItemFlags);
         placeNote_->setText(
-            QString("未找到「%1」。这个名字会原样保留，请手动填写下面的经纬度与时区。").arg(trimmed));
+            I18n::tr("未找到「%1」。这个名字会原样保留，请手动填写下面的经纬度与时区。").arg(trimmed));
         return;
     }
 
-    placeNote_->setText(QString("找到 %1 条，点一下（或按回车）即回填经纬度与时区。")
+    placeNote_->setText(I18n::tr("找到 %1 条，点一下（或按回车）即回填经纬度与时区。")
                             .arg(placeResults_.size()));
     showPlaceList();
 }
@@ -314,14 +316,14 @@ void BirthDataDialog::onPlaceRowActivated(int row) {
 void BirthDataDialog::applyPlace(const jyotish::PlaceEntry& entry) {
     placeLabel_ = QString::fromStdString(entry.displayName());
     timezoneId_ = QString::fromStdString(entry.timezone);
-    QString note = QString("已选用 %1　时区 %2").arg(placeLabel_, timezoneId_);
-    if (entry.population > 0) note += QString("　人口约 %1").arg(entry.population);
-    if (entry.tier >= 2) note += "　（仅有罗马字，可用拼音检索）";
+    QString note = I18n::tr("已选用 %1　时区 %2").arg(I18n::placeLabel(placeLabel_), timezoneId_);
+    if (entry.population > 0) note += I18n::tr("　人口约 %1").arg(entry.population);
+    if (entry.tier >= 2) note += I18n::tr("　（仅有罗马字，可用拼音检索）");
     placeNote_->setText(note);
     pushDmsToEditors(entry.latitude, entry.longitude);
     // 回填显示名时不能再触发一次检索。
     suppressPlaceSearch_ = true;
-    placeEdit_->setText(placeLabel_);
+    placeEdit_->setText(I18n::placeLabel(placeLabel_));
     suppressPlaceSearch_ = false;
     refreshTimezone();
 }
@@ -362,7 +364,8 @@ bool BirthDataDialog::eventFilter(QObject* watched, QEvent* event) {
     return QDialog::eventFilter(watched, event);
 }
 
-void BirthDataDialog::pushDmsToEditors(double latitude, double longitude) {    updatingCoordinates_ = true;
+void BirthDataDialog::pushDmsToEditors(double latitude, double longitude) {
+    updatingCoordinates_ = true;
     const jyotish::Dms lat = jyotish::splitDms(latitude);
     const jyotish::Dms lon = jyotish::splitDms(longitude);
 
@@ -395,8 +398,8 @@ void BirthDataDialog::onCoordinatesChanged() {
     // 手工改过坐标后，先前选中地名的时区已不适用：改按经度估算（或用户勾选的手动时区）。
     if (!timezoneId_.isEmpty()) {
         timezoneId_.clear();
-        placeNote_->setText("已手工修改经纬度，地名对应的时区不再套用；"
-                            "如需精确时区，请重新从列表选城市或勾选「手动指定」。");
+        placeNote_->setText(I18n::tr("已手工修改经纬度，地名对应的时区不再套用；"
+                            "如需精确时区，请重新从列表选城市或勾选「手动指定」。"));
     }
     refreshTimezone();
 }
@@ -412,7 +415,7 @@ void BirthDataDialog::onManualTimezoneToggled(bool manual) {
 void BirthDataDialog::refreshTimezone() {
     if (manualTimezone_->isChecked()) {
         offsetHours_ = timezoneSpin_->value();
-        updateTimezoneLabel(static_cast<int>(std::lround(offsetHours_ * 3600.0)), false, "手动指定");
+        updateTimezoneLabel(static_cast<int>(std::lround(offsetHours_ * 3600.0)), false, I18n::tr("手动指定"));
         return;
     }
 
@@ -429,14 +432,14 @@ void BirthDataDialog::refreshTimezone() {
         offsetHours_ = std::round(longitudeFromEditors() / 15.0);
         daylightNow_ = false;
         updateTimezoneLabel(static_cast<int>(std::lround(offsetHours_ * 3600.0)), false,
-                            "未选地名，按经度估算，可在下方手动指定");
+                            I18n::tr("未选地名，按经度估算，可在下方手动指定"));
     }
     if (!timezoneSpin_->hasFocus()) timezoneSpin_->setValue(offsetHours_);
 }
 
 void BirthDataDialog::updateTimezoneLabel(int offsetSeconds, bool daylight, const QString& note) {
     QString text = QString("%1　%2").arg(formatOffset(offsetSeconds), note);
-    if (daylight) text += "　（当地夏令时）";
+    if (daylight) text += I18n::tr("　（当地夏令时）");
     timezoneLabel_->setText(text);
 }
 
@@ -444,11 +447,11 @@ void BirthDataDialog::accept() {
     const double latitude = latitudeFromEditors();
     const double longitude = longitudeFromEditors();
     if (std::fabs(latitude) > 90.0 || std::fabs(longitude) > 180.0) {
-        QMessageBox::warning(this, "坐标超出范围", "纬度需在 ±90°、经度需在 ±180° 之内。");
+        QMessageBox::warning(this, I18n::tr("坐标超出范围"), I18n::tr("纬度需在 ±90°、经度需在 ±180° 之内。"));
         return;
     }
     if (std::fabs(offsetHours_) > 14.0) {
-        QMessageBox::warning(this, "时区超出范围", "时区偏移需在 -12 至 +14 小时之间。");
+        QMessageBox::warning(this, I18n::tr("时区超出范围"), I18n::tr("时区偏移需在 -12 至 +14 小时之间。"));
         return;
     }
     // 输入框里的文字就是地名：无论是从列表选的还是手打的，都原样带走。

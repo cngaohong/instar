@@ -100,6 +100,58 @@ std::string PlaceEntry::displayName() const {
     return name;
 }
 
+// 常见国家/地区中文名 → 英文名（地名库 country 列）。
+const char* countryNameEnglish(const std::string& country) {
+    static const struct { const char* zh; const char* en; } kCountries[] = {
+        {"中国", "China"}, {"美国", "United States"}, {"印度", "India"},
+        {"巴西", "Brazil"}, {"德国", "Germany"}, {"俄罗斯", "Russia"},
+        {"意大利", "Italy"}, {"法国", "France"}, {"英国", "United Kingdom"},
+        {"墨西哥", "Mexico"}, {"日本", "Japan"}, {"澳大利亚", "Australia"},
+        {"西班牙", "Spain"}, {"菲律宾", "Philippines"}, {"加拿大", "Canada"},
+        {"乌克兰", "Ukraine"}, {"伊朗", "Iran"}, {"土耳其", "Turkey"},
+        {"科特迪瓦", "Cote d'Ivoire"}, {"罗马尼亚", "Romania"},
+        {"印度尼西亚", "Indonesia"}, {"越南", "Vietnam"}, {"泰国", "Thailand"},
+        {"韩国", "South Korea"}, {"朝鲜", "North Korea"}, {"蒙古", "Mongolia"},
+        {"巴基斯坦", "Pakistan"}, {"孟加拉国", "Bangladesh"}, {"尼泊尔", "Nepal"},
+        {"斯里兰卡", "Sri Lanka"}, {"缅甸", "Myanmar"}, {"马来西亚", "Malaysia"},
+        {"新加坡", "Singapore"}, {"新西兰", "New Zealand"}, {"南非", "South Africa"},
+        {"埃及", "Egypt"}, {"尼日利亚", "Nigeria"}, {"肯尼亚", "Kenya"},
+        {"阿根廷", "Argentina"}, {"智利", "Chile"}, {"哥伦比亚", "Colombia"},
+        {"秘鲁", "Peru"}, {"委内瑞拉", "Venezuela"}, {"荷兰", "Netherlands"},
+        {"比利时", "Belgium"}, {"瑞士", "Switzerland"}, {"奥地利", "Austria"},
+        {"瑞典", "Sweden"}, {"挪威", "Norway"}, {"丹麦", "Denmark"},
+        {"芬兰", "Finland"}, {"波兰", "Poland"}, {"葡萄牙", "Portugal"},
+        {"希腊", "Greece"}, {"捷克", "Czechia"}, {"匈牙利", "Hungary"},
+        {"爱尔兰", "Ireland"}, {"以色列", "Israel"}, {"沙特阿拉伯", "Saudi Arabia"},
+        {"阿联酋", "United Arab Emirates"}, {"卡塔尔", "Qatar"}, {"伊拉克", "Iraq"},
+        {"叙利亚", "Syria"}, {"约旦", "Jordan"}, {"黎巴嫩", "Lebanon"},
+        {"哈萨克斯坦", "Kazakhstan"}, {"乌兹别克斯坦", "Uzbekistan"},
+        {"格鲁吉亚", "Georgia"}, {"亚美尼亚", "Armenia"}, {"阿塞拜疆", "Azerbaijan"},
+        {"中国香港", "Hong Kong, China"}, {"中国澳门", "Macao, China"},
+        {"中国台湾", "Taiwan, China"},
+    };
+    for (const auto& item : kCountries) {
+        if (country == item.zh) return item.en;
+    }
+    return nullptr;
+}
+
+// 拼音首字母大写：lahazhen → Lahazhen。
+static std::string capitalizePinyin(std::string text) {
+    if (!text.empty() && text[0] >= 'a' && text[0] <= 'z') text[0] -= ('a' - 'A');
+    return text;
+}
+
+std::string PlaceEntry::displayNameEnglish() const {
+    std::string name = capitalizePinyin(ascii.empty() ? toPinyin(city) : ascii);
+    if (!country.empty()) {
+        const char* en = countryNameEnglish(country);
+        name += " · " + (en ? std::string(en) : capitalizePinyin(toPinyin(country)));
+    }
+    if (!admin.empty()) name += " (" + capitalizePinyin(toPinyin(admin)) + ")";
+    return name;
+}
+
 PlaceDatabase& PlaceDatabase::instance() {
     static PlaceDatabase database;
     return database;

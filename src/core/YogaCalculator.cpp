@@ -74,6 +74,28 @@ std::string dignityText(Planet planet, int sign) {
     return "中性";
 }
 
+std::string dignityTextEn(Planet planet, int sign) {
+    if (owns(planet, sign)) return "in its own sign";
+    if (exaltation(planet) == sign) return "exalted";
+    if (debilitation(planet) == sign) return "debilitated";
+    return "neutral";
+}
+
+std::string planetNameEn(Planet planet) {
+    switch (planet) {
+        case Planet::Sun: return "Sun";
+        case Planet::Moon: return "Moon";
+        case Planet::Mercury: return "Mercury";
+        case Planet::Venus: return "Venus";
+        case Planet::Mars: return "Mars";
+        case Planet::Jupiter: return "Jupiter";
+        case Planet::Saturn: return "Saturn";
+        case Planet::Rahu: return "Rahu";
+        case Planet::Ketu: return "Ketu";
+        default: return "Ascendant";
+    }
+}
+
 }  // namespace
 
 YogaReport YogaCalculator::compute(const NatalChart& chart) {
@@ -113,7 +135,10 @@ YogaReport YogaCalculator::compute(const NatalChart& chart) {
             report.entries.push_back({
                 "大象瑜伽", "Gaja Kesari Yoga",
                 "木星位于自月亮起第 " + std::to_string(house) + " 宫（角宫）",
-                "木星" + dignityText(Planet::Jupiter, jupiterSign) + "，主名誉、智慧与贵人助力"});
+                "木星" + dignityText(Planet::Jupiter, jupiterSign) + "，主名誉、智慧与贵人助力",
+                "Jupiter in house " + std::to_string(house) + " from the Moon (a kendra)",
+                "Jupiter is " + dignityTextEn(Planet::Jupiter, jupiterSign) +
+                    "; gives fame, wisdom and support from benefactors"});
         }
     }
 
@@ -124,7 +149,11 @@ YogaReport YogaCalculator::compute(const NatalChart& chart) {
         report.entries.push_back({
             "水日瑜伽", "Budha-Aditya Yoga",
             "太阳与水星同落第 " + std::to_string(houseOfSign(sunSign, asc)) + " 宫",
-            "主聪明、辩才与商业判断；距离越近越显著"});
+            "主聪明、辩才与商业判断；距离越近越显著",
+            "Sun and Mercury together in house " +
+                std::to_string(houseOfSign(sunSign, asc)),
+            "Gives intelligence, eloquence and business judgement; "
+            "stronger when the two are closer"});
     }
 
     // 3) Pancha Mahapurusha：五大行星入庙/擢升且居角宫（自上升或月亮起）。
@@ -147,7 +176,10 @@ YogaReport YogaCalculator::compute(const NatalChart& chart) {
                 king.chinese, king.sanskrit,
                 std::string(planetName(king.planet)) + "在" + dignityText(king.planet, s) +
                     "，居自上升第 " + std::to_string(hLagna) + " 宫",
-                "赋予该行星代表的品格、地位与持久成果"});
+                "赋予该行星代表的品格、地位与持久成果",
+                planetNameEn(king.planet) + " is " + dignityTextEn(king.planet, s) +
+                    ", in house " + std::to_string(hLagna) + " from the Ascendant",
+                "Bestows the character, rank and lasting results this planet stands for"});
         }
     }
 
@@ -166,13 +198,20 @@ YogaReport YogaCalculator::compute(const NatalChart& chart) {
             const bool exchange =
                 houseOfSign(ks, ts) == 1 && houseOfSign(ts, ks) == 1;
             if (kInTrikona || tInKendra || exchange) {
+                const char* relationCn = exchange ? "互换" : (kInTrikona ? "角主入三合" : "三合主入角");
+                const char* relationEn = exchange ? "in mutual exchange"
+                                                  : (kInTrikona ? "the kendra lord placed in a trikona"
+                                                                : "the trikona lord placed in a kendra");
                 report.entries.push_back({
                     "王瑜伽", "Raja Yoga",
                     std::string(planetName(kLord)) + "（第" + std::to_string(kendraHouse) +
                         "宫主）与" + planetName(tLord) + "（第" +
-                        std::to_string(trikonaHouse) + "宫主）形成" +
-                        (exchange ? "互换" : (kInTrikona ? "角主入三合" : "三合主入角")),
-                    "主职位、权力与资源调度能力"});
+                        std::to_string(trikonaHouse) + "宫主）形成" + relationCn,
+                    "主职位、权力与资源调度能力",
+                    planetNameEn(kLord) + " (lord of house " + std::to_string(kendraHouse) +
+                        ") and " + planetNameEn(tLord) + " (lord of house " +
+                        std::to_string(trikonaHouse) + ") are " + relationEn,
+                    "Gives position, authority and command of resources"});
             }
         }
     }
@@ -192,7 +231,10 @@ YogaReport YogaCalculator::compute(const NatalChart& chart) {
                     "财富瑜伽", "Dhana Yoga",
                     std::string("第2宫主") + planetName(p2) + "与第11宫主" + planetName(p11) +
                         "建立联系",
-                    "主收入渠道稳定、积累能力增强"});
+                    "主收入渠道稳定、积累能力增强",
+                    "Lord of the 2nd (" + planetNameEn(p2) + ") and lord of the 11th (" +
+                        planetNameEn(p11) + ") are connected",
+                    "Stabilizes income streams and strengthens accumulation"});
             }
         }
     }
@@ -209,7 +251,12 @@ YogaReport YogaCalculator::compute(const NatalChart& chart) {
                 "落陷解除瑜伽", "Neecha Bhanga Yoga",
                 planetName(planet) + "落陷于第" + std::to_string(houseOfSign(s, asc)) +
                     "宫，其宫主" + planetName(dispositor) + "居角宫",
-                "削弱落陷的不利，仍以本命整体力量为准"});
+                "削弱落陷的不利，仍以本命整体力量为准",
+                planetNameEn(planet) + " is debilitated in house " +
+                    std::to_string(houseOfSign(s, asc)) + "; its dispositor " +
+                    planetNameEn(dispositor) + " is in a kendra",
+                "Mitigates the debilitation; the final reading still follows the "
+                "overall strength of the chart"});
         }
     }
 
@@ -222,7 +269,11 @@ YogaReport YogaCalculator::compute(const NatalChart& chart) {
             "苦行瑜伽", "Sannyasi Yoga",
             "第" + std::to_string(houseOfSign(item.first, asc)) + "宫聚集 " +
                 std::to_string(item.second) + " 颗行星",
-            "主专注、牺牲与精神力量；也要看该宫吉凶"});
+            "主专注、牺牲与精神力量；也要看该宫吉凶",
+            std::to_string(item.second) + " planets gathered in house " +
+                std::to_string(houseOfSign(item.first, asc)),
+            "Gives focus, sacrifice and spiritual strength; also weigh how "
+            "favourable that house is"});
         break;
     }
 

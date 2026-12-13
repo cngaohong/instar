@@ -93,6 +93,32 @@ QString planetChineseName(jyotish::Planet planet) {
     return QString();
 }
 
+// 二十七宿名称：英文/梵文模式用梵名转写（Ashwini…），中文模式用中文宿名。
+QString nakshatraNameForLang(int index) {
+    const jyotish::NakshatraInfo& info = jyotish::Nakshatra::info(index);
+    if (I18n::language() == I18n::Language::Chinese) {
+        return QString::fromUtf8(info.chinese);
+    }
+    return QString::fromUtf8(info.sanskrit);
+}
+
+// 岁差名称：英文/梵文模式用西文名（Lahiri (Chitrapaksha)…），中文模式用中文名。
+QString ayanamsaNameForLang(jyotish::Ayanamsa ayanamsa) {
+    const jyotish::AyanamsaInfo& info = jyotish::ayanamsaInfo(ayanamsa);
+    if (I18n::language() == I18n::Language::Chinese) {
+        return QString::fromUtf8(info.chinese);
+    }
+    return QString::fromUtf8(info.name);
+}
+
+// 八强页的行标签（太阳 / Moon …）：中文用宿名表里的中文名，其它语言用拉丁名。
+QString ashtakaSourceName(int index) {
+    if (I18n::language() == I18n::Language::Chinese) {
+        return QString::fromStdString(jyotish::AshtakavargaCalculator::sourceName(index));
+    }
+    return QString::fromStdString(jyotish::AshtakavargaCalculator::sourceLatinName(index));
+}
+
 // 后半段定义，这里先声明：构造函数里的星盘点选提示要用。
 QString signNameCn(int sign);
 
@@ -1085,7 +1111,7 @@ MainWindow::MainWindow(const std::string& ephemerisPath, const std::string& data
 // 菜单栏下面的一行图标工具栏。动作对象与菜单共用，所以快捷键、勾选状态、
 // 文案翻译都只有一份；这里只负责图标与排布。
 void MainWindow::buildToolBar() {
-    toolBar_ = addToolBar(QStringLiteral("主工具栏"));
+    toolBar_ = addToolBar(I18n::tr("主工具栏"));
     toolBar_->setObjectName("mainToolBar");
     toolBar_->setMovable(false);
     toolBar_->setFloatable(false);
@@ -1291,16 +1317,17 @@ void MainWindow::buildMenus() {
     helpMenu->addAction("关于", this, [this] {
         QMessageBox::about(
             this, I18n::tr("关于 instar 印星"),
-            QString("<b>instar · 印星</b> v0.6<br><br>"
+            QString("<b>instar · 印星</b> v0.62<br><br>"
                     "%1<br><br>"
-                    "%2<br>%3<br>%4")
-                .arg(I18n::tr("一学因学习印占使用Workbuddy制作于2026年12月12日，版本：0.6"))
+                    "%2<br>%3<br>%4<br>%5")
+                .arg(I18n::tr("一学因学习印占使用Workbuddy制作于2026年12月12日，版本：0.62"))
                 .arg(I18n::tr("星历：Swiss Ephemeris（%1）")
                          .arg(highPrecisionEphemeris_ ? "Swiss .se1" : "Moshier 内置"))
                 .arg(I18n::tr("岁差：%1").arg(
                     QString::fromUtf8(jyotish::ayanamsaName(birthData_.ayanamsa))))
                 .arg(I18n::tr("地名库：%1 个城市")
-                         .arg(jyotish::PlaceDatabase::instance().size())));
+                         .arg(jyotish::PlaceDatabase::instance().size()))
+                .arg(I18n::tr("对软件有什么建议可通过Email联系：546031617@qq.com")));
     });
 }
 
@@ -1406,8 +1433,6 @@ QString MainWindow::vargaInfoText() const {
     try {
         const jyotish::VargaChart varga =
             jyotish::VargaCalculator::compute(natalChart_, currentVarga_);
-        static const QStringList signNames = {"白羊", "金牛", "双子", "巨蟹", "狮子", "处女",
-                                              "天秤", "天蝎", "射手", "摩羯", "水瓶", "双鱼"};
         QString topic;
         for (const auto& info : jyotish::VargaCalculator::supportedDivisions()) {
             if (info.division == currentVarga_) {
@@ -1418,8 +1443,8 @@ QString MainWindow::vargaInfoText() const {
         return I18n::tr(QString("D%1 %2　分盘上升：%3　主题：%4"))
             .arg(currentVarga_)
             .arg(QString::fromStdString(jyotish::VargaCalculator::divisionName(currentVarga_)))
-            .arg(signNames.value(varga.ascendantSign, "?"))
-            .arg(topic);
+            .arg(signNameCn(varga.ascendantSign))
+            .arg(I18n::tr(topic));
     } catch (const std::exception&) {
         return QString();
     }
@@ -1447,16 +1472,16 @@ void MainWindow::updateInfoBar() {
                                    .arg(std::abs(offsetMinutes) % 60, 2, 10, QChar('0'));
     const QString ayanamsaText =
         chartReady_ ? QString("%1 %2")
-                          .arg(QString::fromUtf8(jyotish::ayanamsaInfo(birthData_.ayanamsa).chinese))
+                          .arg(ayanamsaNameForLang(birthData_.ayanamsa))
                           .arg(QString::fromStdString(
                               jyotish::formatDmsAngle(natalChart_.ayanamsa)))
-                    : QString::fromUtf8(jyotish::ayanamsaInfo(birthData_.ayanamsa).chinese);
+                    : ayanamsaNameForLang(birthData_.ayanamsa);
 
     infoLabel_->setText(
         I18n::tr(QString("<b>%1</b>　%2　%3 %4　岁差 %5"))
             .arg(dateText,
-                 placeLabel_.isEmpty() ? I18n::tr("（未指定地名）") : placeLabel_, coordinates,
-                 offsetText, ayanamsaText));
+                 placeLabel_.isEmpty() ? I18n::tr("（未指定地名）") : I18n::placeLabel(placeLabel_),
+                 coordinates, offsetText, ayanamsaText));
 }
 
 void MainWindow::showShadbalaTab() {
@@ -1548,7 +1573,9 @@ void MainWindow::calculateChart() {
                 row, 4,
                 new QTableWidgetItem(QString::number(
                     jyotish::Nakshatra::padaOf(position.siderealLongitude))));
-            planetTable_->setItem(row, 5, new QTableWidgetItem(position.retrograde ? "是" : "否"));
+            planetTable_->setItem(row, 5,
+                                  new QTableWidgetItem(position.retrograde ? I18n::tr("是")
+                                                                           : I18n::tr("否")));
             planetTable_->setItem(row, 6, new QTableWidgetItem(QString::number(position.speed, 'f', 4)));
         }
 
@@ -1609,9 +1636,9 @@ void MainWindow::updateAshtakavarga() {
     const auto& av = avReport_;
 
     QStringList headers;
-    headers << "项目";
-    for (int h = 0; h < 12; ++h) headers << QString("%1宫").arg(h + 1);
-    headers << "合计";
+    headers << I18n::tr("项目");
+    for (int h = 0; h < 12; ++h) headers << I18n::tr("%1宫").arg(h + 1);
+    headers << I18n::tr("合计");
     avTable_->setHorizontalHeaderLabels(headers);
 
     auto put = [this](int row, int col, const QString& text) {
@@ -1628,7 +1655,7 @@ void MainWindow::updateAshtakavarga() {
 
     // 8 位贡献者的 Prastara 点阵（按从上升起算的宫位）。
     for (int c = 0; c < jyotish::kAshtakaSize; ++c) {
-        put(c, 0, QString::fromStdString(jyotish::AshtakavargaCalculator::sourceName(c)));
+        put(c, 0, ashtakaSourceName(c));
         int total = 0;
         for (int h = 0; h < 12; ++h) {
             const int sign = (av.ascendantSign + h) % 12;
@@ -1641,7 +1668,7 @@ void MainWindow::updateAshtakavarga() {
     }
 
     // 该参考点的 Bhinnashtakavarga 合计（单格 0–8）。
-    put(8, 0, "BAV 合计");
+    put(8, 0, I18n::tr("BAV 合计"));
     for (int h = 0; h < 12; ++h) {
         const int value = av.bhinnaByHouse[reference][h];
         auto* item = put(8, h + 1, QString::number(value));
@@ -1653,7 +1680,7 @@ void MainWindow::updateAshtakavarga() {
     bold(bavTotalItem);
 
     // Sarvashtakavarga（七张行星表之和，Lagna 表不计入）。
-    put(9, 0, "SAV 七表");
+    put(9, 0, I18n::tr("SAV 七表"));
     for (int h = 0; h < 12; ++h) {
         const int value = av.sarvaByHouse[h];
         auto* item = put(9, h + 1, QString::number(value));
@@ -1664,13 +1691,14 @@ void MainWindow::updateAshtakavarga() {
     auto* savTotalItem = put(9, 13, QString::number(av.sarvaTotal));
     bold(savTotalItem);
 
-    put(10, 0, "吉凶");
+    put(10, 0, I18n::tr("吉凶"));
     for (int h = 0; h < 12; ++h) {
         const std::string label =
             jyotish::AshtakavargaCalculator::strengthLabel(av.sarvaByHouse[h]);
-        put(10, h + 1, label == "strong" ? "强" : (label == "medium" ? "中" : "弱"));
+        put(10, h + 1, label == "strong" ? I18n::tr("强")
+                                        : (label == "medium" ? I18n::tr("中") : I18n::tr("弱")));
     }
-    put(10, 13, "28 线");
+    put(10, 13, I18n::tr("28 线"));
 
     QString sequence;
     for (int h = 0; h < 12; ++h) {
@@ -1678,14 +1706,14 @@ void MainWindow::updateAshtakavarga() {
         sequence += QString("%1:%2 ").arg(h + 1).arg(sign + 1);
     }
     avNote_->setText(
-        QString("参考点：%1　BAV 合计 %2 分（固定值，%3）　列 = 从上升起算的宫位，"
-                "「宫:星座」= %4\n"
-                "● = 该贡献者在此宫投下 1 个吉点；BAV 单格 0–8。"
-                "SAV 为七张行星 BAV 之和（Lagna 表不计入），恒 337，基准线 28。"
-                "D1 星盘右上角的淡色小数字即该宫 SAV 分数。")
-            .arg(QString::fromStdString(jyotish::AshtakavargaCalculator::sourceName(reference)))
+        I18n::tr("参考点：%1　BAV 合计 %2 分（固定值，%3）　列 = 从上升起算的宫位，"
+                  "「宫:星座」= %4\n"
+                  "● = 该贡献者在此宫投下 1 个吉点；BAV 单格 0–8。"
+                  "SAV 为七张行星 BAV 之和（Lagna 表不计入），恒 337，基准线 28。"
+                  "D1 星盘右上角的淡色小数字即该宫 SAV 分数。")
+            .arg(ashtakaSourceName(reference))
             .arg(av.bavTotals[reference])
-            .arg(reference == 7 ? "参考表" : "计入 SAV")
+            .arg(reference == 7 ? I18n::tr("参考表") : I18n::tr("计入 SAV"))
             .arg(sequence));
 }
 
@@ -1745,21 +1773,19 @@ void MainWindow::updateTransit() {
             .arg(shortDate(period.startYear, period.startMonth, period.startDay))
             .arg(shortDate(period.endYear, period.endMonth, period.endDay));
     };
-    auto planetText = [](jyotish::Planet planet) {
-        return QString::fromStdString(jyotish::DashaTransitAnalyzer::planetLabel(planet));
-    };
+    auto planetText = [](jyotish::Planet planet) { return planetChineseName(planet); };
     auto strengthText = [](const std::string& label) {
-        return QString::fromStdString(label);
+        return I18n::tr(QString::fromStdString(label));
     };
     auto bavText = [](int bindus) {
-        return bindus >= 0 ? QString("%1/8").arg(bindus) : QString("无表");
+        return bindus >= 0 ? QString("%1/8").arg(bindus) : I18n::tr("无表");
     };
 
     transitSummary_->setText(
-        QString("<b>参考 %1</b>　大运 <b>%2</b> %3<br>"
-                "中运 <b>%4</b> %5<br>"
-                "综合 <b>%6 / %7</b>　行运均分 %8　"
-                "<span style='color:#666'>综合 = 0.40×大运 + 0.20×中运 + 0.40×行运</span>")
+        I18n::tr("<b>参考 %1</b>　大运 <b>%2</b> %3<br>"
+                  "中运 <b>%4</b> %5<br>"
+                  "综合 <b>%6 / %7</b>　行运均分 %8　"
+                  "<span style='color:#666'>综合 = 0.40×大运 + 0.20×中运 + 0.40×行运</span>")
             .arg(shortDate(report.year, report.month, report.day))
             .arg(planetText(report.mahadasha.lord))
             .arg(periodText(report.mahadasha))
@@ -1815,14 +1841,13 @@ void MainWindow::updateTransit() {
         const auto& entry = report.transits[row];
         const QString vedha =
             entry.vedhaActive
-                ? QString("%1·第%2宫").arg(planetText(entry.vedhaBy)).arg(entry.vedhaHouse)
+                ? I18n::tr("%1·第%2宫").arg(planetText(entry.vedhaBy)).arg(entry.vedhaHouse)
                 : QString("—");
         const QString kakshya =
             entry.kakshyaIndex >= 0
                 ? QString("%1/%2%3")
                       .arg(entry.kakshyaIndex + 1)
-                      .arg(QString::fromStdString(
-                          jyotish::AshtakavargaCalculator::sourceName(entry.kakshyaLord)))
+                      .arg(ashtakaSourceName(entry.kakshyaLord))
                       .arg(entry.kakshyaFavorable ? " ✓" : " ✗")
                 : QString("—");
         const QStringList values = {
@@ -1836,7 +1861,7 @@ void MainWindow::updateTransit() {
             QString::number(entry.signSav),
             kakshya,
             QString::number(entry.score, 'f', 1),
-            QString::fromStdString(entry.verdict)
+            I18n::tr(QString::fromStdString(entry.verdict))
         };
 
         QColor background = badColor;
@@ -1850,7 +1875,7 @@ void MainWindow::updateTransit() {
             auto* item = transitTable_->item(row, 5);
             if (item) {
                 item->setForeground(QColor(150, 60, 30));
-                item->setToolTip(QString("自本命月亮第 %1 宫有%2 行运，按 Vedha 妨碍本宫吉运")
+                item->setToolTip(I18n::tr("自本命月亮第 %1 宫有%2 行运，按 Vedha 妨碍本宫吉运")
                                      .arg(entry.vedhaHouse)
                                      .arg(planetText(entry.vedhaBy)));
             }
@@ -1884,41 +1909,31 @@ void MainWindow::updateDashaTimeline() {
             .arg(month, 2, 10, QChar('0'))
             .arg(day, 2, 10, QChar('0'));
     };
-    auto cnName = [](jyotish::Planet lord) {
-        switch (lord) {
-            case jyotish::Planet::Sun: return QString("太阳");
-            case jyotish::Planet::Moon: return QString("月亮");
-            case jyotish::Planet::Mercury: return QString("水星");
-            case jyotish::Planet::Venus: return QString("金星");
-            case jyotish::Planet::Mars: return QString("火星");
-            case jyotish::Planet::Jupiter: return QString("木星");
-            case jyotish::Planet::Saturn: return QString("土星");
-            case jyotish::Planet::Rahu: return QString("罗睺");
-            case jyotish::Planet::Ketu: return QString("计都");
-            default: return QString("?");
-        }
-    };
+    auto cnName = [](jyotish::Planet lord) { return planetChineseName(lord); };
 
     const auto& report = dashaTimeline_;
     const jyotish::NakshatraInfo& nakInfo = jyotish::Nakshatra::info(report.moonNakshatra);
 
     QString pathText;
     for (std::size_t i = 0; i < report.currentPath.size(); ++i) {
-        static const QString levelNames[3] = {"大运", "中运", "小运"};
+        const QString levelNames[3] = {I18n::tr("大运"), I18n::tr("中运"), I18n::tr("小运")};
         pathText += QString("%1%2 <b>%3</b>")
                         .arg(i == 0 ? "" : " → ")
                         .arg(levelNames[i])
                         .arg(cnName(report.currentPath[i].lord));
-        pathText += QString("（%1 起）").arg(dateText(report.currentPath[i].startJulianDay));
+        pathText += I18n::tr("（%1 起）").arg(dateText(report.currentPath[i].startJulianDay));
     }
 
     dashaSummary_->setText(
-        QString("月亮 <b>第%1宿 %2</b>（%3）第 <b>%4</b> pada　"
-                "出生大运 <b>%5</b>：已过 %6 年，余额 %7 年，真实起点 %8<br>"
-                "参考 %9 所处：%10")
+        I18n::tr("月亮 <b>第%1宿 %2</b>（%3）第 <b>%4</b> pada　"
+                 "出生大运 <b>%5</b>：已过 %6 年，余额 %7 年，真实起点 %8<br>"
+                 "参考 %9 所处：%10")
             .arg(report.moonNakshatra + 1)
             .arg(QString::fromUtf8(nakInfo.sanskrit))
-            .arg(QString::fromUtf8(nakInfo.chinese))
+            // 中文用中文宿名放在括号里；英文/梵文的宿名与 %2 相同，留空避免重复。
+            .arg(I18n::language() == I18n::Language::Chinese
+                     ? nakshatraNameForLang(report.moonNakshatra)
+                     : QString())
             .arg(report.moonPada)
             .arg(cnName(report.birthLord))
             .arg(report.elapsedYears, 0, 'f', 2)
@@ -1929,11 +1944,11 @@ void MainWindow::updateDashaTimeline() {
 
     // 明细树：大运 → 中运 → 小运，并把参考时刻所在节点设为当前项。
     dashaTree_->clear();
-    static const QString levelNames[3] = {"大运", "中运", "小运"};
+    const QString levelNames[3] = {I18n::tr("大运"), I18n::tr("中运"), I18n::tr("小运")};
     QTreeWidgetItem* currentMaha = nullptr;
     QTreeWidgetItem* currentAntar = nullptr;
     QTreeWidgetItem* currentPratyantar = nullptr;
-    const QString hintText = QString("   [参考日所处]");
+    const QString hintText = I18n::tr("   [参考日所处]");
 
     for (const auto& maha : report.mahadashas) {
         auto* mahaItem = new QTreeWidgetItem(dashaTree_);
@@ -2062,36 +2077,36 @@ void MainWindow::updateEphemeris() {
     const auto& yoga = panchanga_.yoga;
     const auto& karana = panchanga_.karana;
 
-    setRow(0, "Tithi 月日",
-           QString("%1 %2（第 %3 支）").arg(QString::fromStdString(tithi.detail),
-                                         QString::fromStdString(tithi.name),
-                                         QString::number(tithi.number)),
-           "-", percentText(tithi.fraction), "月亮超前太阳 " + angleText(panchanga_.elongation));
-    setRow(1, "Vara 曜日", QString::fromStdString(vara.name),
+    setRow(0, I18n::tr("Tithi 月日"),
+           I18n::tr("%1 %2（第 %3 支）").arg(QString::fromStdString(tithi.detail),
+                                            QString::fromStdString(tithi.name),
+                                            QString::number(tithi.number)),
+           "-", percentText(tithi.fraction), I18n::tr("月亮超前太阳 ") + angleText(panchanga_.elongation));
+    setRow(1, I18n::tr("Vara 曜日"), QString::fromStdString(vara.name),
            QString::fromStdString(jyotish::planetName(panchanga_.varaLord)), "-",
-           QString("出生地本地曜日（第 %1 日）").arg(vara.number));
-    setRow(2, "Nakshatra 月宿",
-           QString("%1（%2）").arg(QString::fromStdString(nakshatra.name),
-                                 QString::fromStdString(nakshatra.detail)),
+           I18n::tr("出生地本地曜日（第 %1 日）").arg(vara.number));
+    setRow(2, I18n::tr("Nakshatra 月宿"),
+           I18n::tr("%1（%2）").arg(QString::fromStdString(nakshatra.name),
+                                   QString::fromStdString(nakshatra.detail)),
            QString::fromStdString(jyotish::planetName(panchanga_.nakshatraLord)),
            percentText(nakshatra.fraction),
-           QString("月亮恒星黄经 " + angleText(panchanga_.moonSidereal)));
-    setRow(3, "Yoga 瑜伽", QString("%1（第 %2）").arg(QString::fromStdString(yoga.name),
-                                                  QString::number(yoga.number)),
+           QString(I18n::tr("月亮恒星黄经 ") + angleText(panchanga_.moonSidereal)));
+    setRow(3, I18n::tr("Yoga 瑜伽"), I18n::tr("%1（第 %2）").arg(QString::fromStdString(yoga.name),
+                                                              QString::number(yoga.number)),
            "-", percentText(yoga.fraction),
-           "日月黄经之和 " + angleText(jyotish::normalizeDegrees(panchanga_.sunSidereal +
+           I18n::tr("日月黄经之和 ") + angleText(jyotish::normalizeDegrees(panchanga_.sunSidereal +
                                                                 panchanga_.moonSidereal)));
-    setRow(4, "Karana 半日支", QString("%1（第 %2）").arg(QString::fromStdString(karana.name),
-                                                     QString::number(karana.number)),
+    setRow(4, I18n::tr("Karana 半日支"), I18n::tr("%1（第 %2）").arg(QString::fromStdString(karana.name),
+                                                                 QString::number(karana.number)),
            "-", percentText(karana.fraction),
-           "朔望月共 60 个半日支，每 6° 一支");
+           I18n::tr("朔望月共 60 个半日支，每 6° 一支"));
 
     panchangaNote_->setText(
-        QString("<b>星历五支</b>　太阳 %1　月亮 %2　月亮超前 %3　·　"
-                "岁差 %4 %5　·　时区 UTC%6%7")
+        I18n::tr("<b>星历五支</b>　太阳 %1　月亮 %2　月亮超前 %3　·　"
+                  "岁差 %4 %5　·　时区 UTC%6%7")
             .arg(angleText(panchanga_.sunSidereal), angleText(panchanga_.moonSidereal),
                  angleText(panchanga_.elongation),
-                 QString::fromUtf8(jyotish::ayanamsaInfo(birthData_.ayanamsa).chinese),
+                 ayanamsaNameForLang(birthData_.ayanamsa),
                  angleText(natalChart_.ayanamsa),
                  birthData_.timezoneHours < 0 ? "-" : "+",
                  QString::number(std::fabs(birthData_.timezoneHours), 'f', 2)));
@@ -2136,7 +2151,7 @@ void MainWindow::updateEphemeris() {
             item->setTextAlignment(Qt::AlignCenter);
             item->setToolTip(QString("%1 %2%3")
                                  .arg(signNameCn(sign), angleText(degrees),
-                                      position.retrograde ? "（逆行）" : ""));
+                                      position.retrograde ? I18n::tr("（逆行）") : ""));
             if (position.retrograde) item->setForeground(QColor("#b03030"));
             ephemerisTable_->setItem(row, column, item);
         }
@@ -2152,7 +2167,7 @@ void MainWindow::applyRecord(const jyotish::ChartRecord& record, const QString& 
     syncAyanamsaMenu();
     calculateChart();
     statusBar()->showMessage(
-        QString("已载入「%1」：%2-%3-%4 %5:%6")
+        I18n::tr("已载入「%1」：%2-%3-%4 %5:%6")
             .arg(chartName_)
             .arg(birthData_.year, 4, 10, QChar('0'))
             .arg(birthData_.month, 2, 10, QChar('0'))
@@ -2164,7 +2179,7 @@ void MainWindow::applyRecord(const jyotish::ChartRecord& record, const QString& 
 
 void MainWindow::openChart() {
     const QString path = QFileDialog::getOpenFileName(
-        this, "打开星盘", currentFilePath_,
+        this, I18n::tr("打开星盘"), currentFilePath_,
         "Jyotish Studio 存档 (*.jys);;星盘文件 (*.jys *.jhd *.xml);;所有文件 (*)");
     if (path.isEmpty()) return;
 
@@ -2187,7 +2202,7 @@ void MainWindow::importChart() {
     jyotish::ChartRecord record;
     std::string error;
     if (!jyotish::ChartFile::load(path.toStdString(), record, error)) {
-        QMessageBox::warning(this, "导入失败",
+        QMessageBox::warning(this, I18n::tr("导入失败"),
                              QString::fromStdString(error) +
                                  "\n\n支持：Jagannatha Hora / Parashara's Light 的 .jhd、"
                                  "Parashara's Light 7+ 的 .xml、本程序的 .jys。");
@@ -2210,10 +2225,10 @@ bool MainWindow::saveChart() {
 
     std::string error;
     if (!jyotish::ChartFile::save(currentFilePath_.toStdString(), record, error)) {
-        QMessageBox::warning(this, "保存失败", QString::fromStdString(error));
+        QMessageBox::warning(this, I18n::tr("保存失败"), QString::fromStdString(error));
         return false;
     }
-    statusBar()->showMessage("已保存到 " + currentFilePath_, 6000);
+    statusBar()->showMessage(I18n::tr("已保存到 ") + currentFilePath_, 6000);
     return true;
 }
 
@@ -2221,7 +2236,7 @@ bool MainWindow::saveChartAs() {
     QString suggested = chartName_.isEmpty() ? QString("本命盘") : chartName_;
     suggested += ".jys";
     const QString path = QFileDialog::getSaveFileName(
-        this, "保存星盘", suggested,
+        this, I18n::tr("保存星盘"), suggested,
         "Jyotish Studio 存档 (*.jys);;所有文件 (*)");
     if (path.isEmpty()) return false;
     currentFilePath_ = path;
@@ -2245,17 +2260,17 @@ bool MainWindow::exportJhd() {
 
     std::string error;
     if (!jyotish::ChartFile::saveJhd(path.toStdString(), record, error)) {
-        QMessageBox::warning(this, "导出失败", QString::fromStdString(error));
+        QMessageBox::warning(this, I18n::tr("导出失败"), QString::fromStdString(error));
         return false;
     }
-    statusBar()->showMessage("已导出 JHD：" + path + "（JHD 不保存岁差，读取方以自己的设置计算）",
+    statusBar()->showMessage(I18n::tr("已导出 JHD：") + path + I18n::tr("（JHD 不保存岁差，读取方以自己的设置计算）"),
                              8000);
     return true;
 }
 
 void MainWindow::printChart() {
     if (!chartReady_) {
-        QMessageBox::information(this, "打印星盘", "还没有可打印的星盘，请先输入出生资料。");
+        QMessageBox::information(this, I18n::tr("打印星盘"), I18n::tr("还没有可打印的星盘，请先输入出生资料。"));
         return;
     }
 
@@ -2289,13 +2304,13 @@ void MainWindow::printChart() {
         printer.setOutputFileName(pdfPath);
     } else {
         QPrintDialog dialog(&printer, this);
-        dialog.setWindowTitle("打印星盘");
+        dialog.setWindowTitle(I18n::tr("打印星盘"));
         if (dialog.exec() != QDialog::Accepted) return;
     }
 
     QPainter painter;
     if (!painter.begin(&printer)) {
-        QMessageBox::warning(this, "打印失败", "无法初始化打印机。");
+        QMessageBox::warning(this, I18n::tr("打印失败"), I18n::tr("无法初始化打印机。"));
         return;
     }
     painter.setRenderHint(QPainter::Antialiasing, true);
@@ -2359,12 +2374,10 @@ void MainWindow::paintChartSheet(QPainter& painter, const QRectF& page, int dpi)
     y += metaHeight;
 
     const QString geoText =
-        QString("%1　%2　岁差 %3")
+        QString("%1　%2　" + I18n::tr("岁差") + " %3")
             .arg(QString::fromStdString(jyotish::formatDms(birthData_.latitude, true)))
             .arg(QString::fromStdString(jyotish::formatDms(birthData_.longitude, false)))
-            .arg(QString::fromUtf8(jyotish::ayanamsaName(birthData_.ayanamsa)) +
-                 QString("（%1）").arg(
-                     QString::fromUtf8(jyotish::ayanamsaInfo(birthData_.ayanamsa).chinese)));
+            .arg(ayanamsaNameForLang(birthData_.ayanamsa));
     painter.drawText(QRectF(area.left(), y, area.width(), metaHeight),
                      Qt::AlignHCenter | Qt::AlignVCenter, geoText);
     y += metaHeight + dpi * 0.08;
@@ -2459,7 +2472,7 @@ void MainWindow::paintChartSheet(QPainter& painter, const QRectF& page, int dpi)
     painter.setFont(sectionFont);
     painter.setPen(ink);
     painter.drawText(QRectF(area.left(), tableY, area.width(), sectionHeight),
-                     Qt::AlignLeft | Qt::AlignVCenter, "行星位置");
+                     Qt::AlignLeft | Qt::AlignVCenter, I18n::tr("行星位置"));
     const double headerY = tableY + sectionHeight;
     painter.setPen(QColor(118, 98, 76));
     for (int column = 0; column < 2; ++column) {
@@ -2742,7 +2755,10 @@ void MainWindow::updateTransitOverlay() {
 void MainWindow::refreshYogaMenu() {
     if (!yogaMenu_) return;
     while (yogaMenu_->actions().size() > 2) {
-        yogaMenu_->removeAction(yogaMenu_->actions().constLast());
+        // 必须真正删除，只 removeAction 会让旧译文对象留在菜单里。
+        QAction* stale = yogaMenu_->actions().constLast();
+        yogaMenu_->removeAction(stale);
+        stale->deleteLater();
     }
     for (const auto& entry : yogaReport_.entries) {
         const QString name = I18n::tr(QString::fromStdString(entry.name));
@@ -2755,13 +2771,15 @@ void MainWindow::updateYoga() {
     if (!chartReady_ || !yogaTable_) return;
     yogaReport_ = jyotish::YogaCalculator::compute(natalChart_);
     yogaTable_->setRowCount(static_cast<int>(yogaReport_.entries.size()));
+    // 构成与说明是按数值动态拼出的句子，走不了映射表，core 层已同时生成中英两版。
+    const bool chinese = I18n::language() == I18n::Language::Chinese;
     for (int row = 0; row < static_cast<int>(yogaReport_.entries.size()); ++row) {
         const auto& entry = yogaReport_.entries[row];
         const QStringList cells = {
             I18n::tr(QString::fromStdString(entry.name)),
             QString::fromStdString(entry.sanskrit),
-            I18n::tr(QString::fromStdString(entry.composition)),
-            I18n::tr(QString::fromStdString(entry.verdict))};
+            QString::fromStdString(chinese ? entry.composition : entry.compositionEn),
+            QString::fromStdString(chinese ? entry.verdict : entry.verdictEn)};
         for (int column = 0; column < cells.size(); ++column) {
             yogaTable_->setItem(row, column, new QTableWidgetItem(cells[column]));
         }
@@ -2805,7 +2823,9 @@ void MainWindow::updateJaimini() {
     for (const auto& entry : jaiminiReport_.yogas) {
         put(row++, {I18n::tr("Jaimini 瑜伽"),
                     I18n::tr(QString::fromStdString(entry.name)),
-                    I18n::tr(QString::fromStdString(entry.detail)),
+                    I18n::language() == I18n::Language::Chinese
+                        ? I18n::tr(QString::fromStdString(entry.detail))
+                        : QString::fromStdString(entry.detailEn),
                     QString::fromStdString(entry.sanskrit)});
     }
 }
@@ -2903,7 +2923,7 @@ void MainWindow::updateCurrentEphemeris() {
             planetChineseName(position.planet),
             signNameCn(position.sign),
             QString::fromStdString(jyotish::formatDmsAngle(position.degreesInSign, 0)),
-            I18n::tr(QString::fromUtf8(jyotish::Nakshatra::info(nak).chinese)),
+            nakshatraNameForLang(nak),
             position.retrograde ? I18n::tr("是") : I18n::tr("否"),
             QString::number(position.speed, 'f', 4)};
         for (int column = 0; column < cells.size(); ++column) {
@@ -2926,11 +2946,29 @@ void MainWindow::applyCurrentLanguage(I18n::Language language) {
         updateJaimini();
         updateSynastry();
         updateAnnual();
+        // 这几个页面的表格与说明是按需现算的（含飞船/行星名、宫位、吉凶等拼接文案），
+        // 不在控件树里，必须在切语言后整页重出一遍。
+        updateAshtakavarga();
+        updateDashaTimeline();
+        updateTransit();
         // 行运明细表的单元格不参与统一的表头翻译，切语言时按当前语言重填。
         if (dataTabs_ && dataTabs_->currentWidget() == annualPage_) updateTransitOverlay();
         updateCurrentEphemeris();
         updateEphemeris();
         updateInfoBar();
+        // 行星表的「逆行」列是是/否文本，同样不在控件树里，按当前语言重填。
+        if (planetTable_ != nullptr) {
+            const int rows = qMin(planetTable_->rowCount(),
+                                  static_cast<int>(natalChart_.planets.size()));
+            for (int row = 0; row < rows; ++row) {
+                if (QTableWidgetItem* item = planetTable_->item(row, 5)) {
+                    item->setText(natalChart_.planets[row].retrograde ? I18n::tr("是")
+                                                                     : I18n::tr("否"));
+                }
+            }
+        }
+        // 状态栏的分盘说明不是子控件，I18n::apply 覆盖不到，按当前语言重出一遍。
+        if (statusBar()) statusBar()->showMessage(vargaInfoText());
     }
     // 动态重写的表头/文案再统一过一遍。
     I18n::apply(this);

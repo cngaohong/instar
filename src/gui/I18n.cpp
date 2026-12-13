@@ -1,8 +1,12 @@
 #include "I18n.h"
 
+#include "core/Pinyin.h"
+#include "core/PlaceDatabase.h"
+
 #include <QAbstractButton>
 #include <QAction>
 #include <QComboBox>
+#include <QDockWidget>
 #include <QHeaderView>
 #include <QLabel>
 #include <QMenu>
@@ -11,6 +15,7 @@
 #include <QSpinBox>
 #include <QTabWidget>
 #include <QTableWidget>
+#include <QToolBar>
 #include <QTreeWidget>
 #include <QWidget>
 
@@ -75,6 +80,21 @@ const Entry kEntries[] = {
     {"关于 instar 印星", "About instar", "instar परिचय"},
     {"工具栏", "Toolbar", "उपकरण पट्टी"},
     {"本命盘", "Birth Chart", "जन्मकुण्डली"},
+    {"财富", "Wealth", "धन"},
+    {"兄弟姐妹与勇气", "Siblings and courage", "भ्रातृ एवं साहस"},
+    {"住宅与不动产", "Home and property", "गृह एवं संपत्ति"},
+    {"子女", "Children", "संतान"},
+    {"婚姻与星曜力量", "Marriage and planetary strength", "विवाह एवं ग्रहबल"},
+    {"事业与地位", "Career and status", "कर्म एवं पद"},
+    {"父母", "Parents", "माता-पिता"},
+    {"车马与安乐", "Vehicles and comfort", "वाहन एवं सुख"},
+    {"信仰与修行", "Faith and spiritual practice", "श्रद्धा एवं साधना"},
+    {"教育与悟性", "Education and learning", "शिक्षा एवं बुद्धि"},
+    {"体力与强弱", "Physical strength and vitality", "बल एवं सामर्थ्य"},
+    {"灾厄与考验", "Adversity and trials", "संकट एवं परीक्षा"},
+    {"总体吉凶", "General fortune", "सामान्य शुभाशुभ"},
+    {"综合品性", "Overall character", "समग्र स्वभाव"},
+    {"一切事项", "All matters", "सर्व विषय"},
     {"设置", "Settings", "सेटिंग्स"},
     {"语言", "Language", "भाषा"},
     {"英文", "English", "अंग्रेज़ी"},
@@ -161,7 +181,7 @@ const Entry kEntries[] = {
     {"SAV 七表", "SAV (7 Tables)", "SAV (सात सारणियाँ)"},
     {"吉凶", "Fortune", "शुभाशुभ"},
     {"强", "Strong", "शक्तिशाली"},
-    {"中", "Medium", "मध्यम"},
+    {"中", "Med.", "मध्यम"},
     {"弱", "Weak", "दुर्बल"},
     {"参考表", "Reference", "संदर्भ"},
     {"计入 SAV", "Counts in SAV", "SAV में शामिल"},
@@ -239,9 +259,11 @@ const Entry kEntries[] = {
      "3. खाली स्थान पर राइट-क्लिक करें...\n4. पंचांग, गोचर, योग, संयोजन, जैमिनी मेन्यू...\n"
      "5. भाषा बदलने के लिए फाइल > सेटिंग्स > भाषा।"},
     {"关于 instar 印星", "About instar", "instar परिचय"},
-    {"一学因学习印占使用Workbuddy制作于2026年12月12日，版本：0.6",
-     "Made by Yixue with WorkBuddy for studying Vedic astrology on 2026-12-12, version 0.6",
-     "यिक्स्यू द्वारा WorkBuddy के साथ वैदिक ज्योतिष सीखने हेतु 2026-12-12 को बनाया गया, संस्करण 0.6"},
+    {"一学因学习印占使用Workbuddy制作于2026年12月12日，版本：0.62",
+     "Made by Yixue with WorkBuddy for studying Vedic astrology on 2026-12-12, version 0.62",
+     "यिक्स्यू द्वारा WorkBuddy के साथ वैदिक ज्योतिष सीखने हेतु 2026-12-12 को बनाया गया, संस्करण 0.62"},
+    {"小时", "Hour", "घंटा"},
+    {"分钟", "Minute", "मिनट"},
     {"星历：Swiss Ephemeris（%1）", "Ephemeris: Swiss Ephemeris (%1)", "पंचांग: Swiss Ephemeris (%1)"},
     {"Moshier 内置", "Moshier built-in", "Moshier अंतर्निहित"},
     {"岁差：%1", "Ayanamsa: %1", "अयनांश: %1"},
@@ -289,8 +311,6 @@ const Entry kEntries[] = {
     {"年", "Year", "वर्ष"},
     {"月", "Month", "मास"},
     {"日", "Day", "दिन"},
-    {"小时", "Hour", "घंटा"},
-    {"分钟", "Minute", "मिनट"},
     {"上一格", "Prev", "पूर्व"},
     {"下一格", "Next", "अगला"},
     {"点一下按该跨度推进参考时刻", "Click to advance the reference date by this span",
@@ -311,6 +331,180 @@ const Entry kEntries[] = {
      "Check to follow this moment live; time and transits refresh every second",
      "चालू रखें: समय व गोचर प्रति सेकंड अद्यतन"},
     {"设为此刻（含时分秒）", "Set to this moment (h:m:s)", "इस क्षण पर सेट करें"},
+    // 0.62 补全：此前英文模式遗漏的文案
+    {"对软件有什么建议可通过Email联系：546031617@qq.com",
+     "Suggestions or feedback? Email: 546031617@qq.com",
+     "सुझाव या प्रतिक्रिया: ईमेल 546031617@qq.com"},
+    {"大运主星落宫点数（自当前大运起 9 个）", "Mahadasha lord house points (9 from current dasha)", "महादशा स्वामी भाव अंक"},
+    {"行运吉凶（吉宫自本命月亮起算；Vedha 妨碍与 Kakshya 细分）",
+     "Transit results (benefic houses from natal Moon; Vedha & Kakshya)", "गोचर परिणाम"},
+    {"可用键盘直接输入年份（1200–2999），也可用上下箭头逐步调整",
+     "Type the year directly (1200-2999) or use the arrow keys", "वर्ष टाइप करें (1200-2999)"},
+    {"把起始日期设回出生日", "Reset start date to birth date", "जन्म तिथि पर रीसेट"},
+    {" 年", " Year", " वर्ष"},
+    {" 月", " Month", " मास"},
+    {" 日", " Day", " दिन"},
+    {"瑜伽", "Yoga", "योग"},
+    {"梵文名", "Sanskrit", "संस्कृत"},
+    {"构成", "Composition", "संघटन"},
+    {"合盘", "Synastry", "संयोजन"},
+    // Jaimini 页：Charakaraka 角色名与三条瑜伽名（说明由 core 生成英文版）
+    {"自性 Karaka（Atmakaraka）", "Atmakaraka (self)", "आत्मकारक"},
+    {"事业 Karaka（Amatyaraka）", "Amatyaraka (career)", "अमात्यकारक"},
+    {"子女 Karaka（Putrakaraka）", "Putrakaraka (children)", "पुत्रकारक"},
+    {"修行 Karaka（Naishtikaraka）", "Naishthikaraka (renunciation)", "नैष्ठिककारक"},
+    {"婚姻 Karaka（Darakaraka）", "Darakaraka (spouse)", "दारकारक"},
+    {"父亲 Karaka（Pitrukaraka）", "Pitrukaraka (father)", "पितृकारक"},
+    {"母亲 Karaka（Matrukaraka）", "Matrukaraka (mother)", "मातृकारक"},
+    {"排放 Karaka（Spotikaraka）", "Spotikaraka (miscellaneous)", "स्पोटिकारक"},
+    {"王臣瑜伽（Raja Yoga）", "Raja Yoga (king and minister)", "राजयोग"},
+    {"自性居角（Atmakaraka in Kendra）", "Atmakaraka in Kendra", "आत्मकारक केन्द्र में"},
+    {"事业瑜伽（Karma Yoga）", "Karma Yoga (career)", "कर्मयोग"},
+    {"类别", "Category", "श्रेणी"},
+    {"名称", "Name", "नाम"},
+    {"内容", "Content", "सामग्री"},
+    {"第一盘", "Chart 1", "कुंडली 1"},
+    {"第二盘", "Chart 2", "कुंडली 2"},
+    {"宫位关系", "House relation", "भाव संबंध"},
+    {"尚未计算大运", "Dasha not calculated", "दशा नहीं निकाली गई"},
+    {"点击大运可切换下方中运 · 红框 = 参考日期所处周期　%1 → %2",
+     "Click a mahadasha to switch antardasha · Red = reference period　%1 → %2",
+     "महादशा चुनें · लाल = संदर्भ अवधि　%1 → %2"},
+    {"　查看：%1", "　View: %1", "　देखें: %1"},
+    {"参考 %1", "Reference %1", "संदर्भ %1"},
+    {"自身中运：%1 → %2", "Own antardasha: %1 → %2", "स्व अंतर्दशा: %1 → %2"},
+    {" · 中运 %2", " · Antardasha %2", " · अंतर्दशा %2"},
+    {"（%4 年）", "(%4 years)", "(%4 वर्ष)"},
+    {"（%5 年）", "(%5 years)", "(%5 वर्ष)"},
+    {"出生资料", "Birth Data", "जन्म विवरण"},
+    {"出生日期", "Birth Date", "जन्म तिथि"},
+    {"出生时间", "Birth Time", "जन्म समय"},
+    {"出生地（直接输入地名，列表里点选即带出经纬度与时区）",
+     "Birth place (type a name; select a row to fill coordinates and time zone)", "जन्म स्थान"},
+    {"任意输入，如：北京 / 拉哈镇 / 讷河 / Shanghai / New York（也可只填坐标）",
+     "Type any place, e.g. Beijing / Shanghai / New York (or coordinates only)", "कोई भी स्थान"},
+    {"地名库未加载：可直接输入地名，再手工填写下面的经纬度。",
+     "Place database not loaded: type a place and fill in the coordinates below.", "स्थान डेटाबेस लोड नहीं"},
+    {"边输入边检索（中文 / 拼音 / 英文，含乡镇级，共 %1 条）；选中条目后经纬度与时区自动填好，也可以只手工填坐标。",
+     "Search as you type (Chinese / Pinyin / English, %1 places); selecting an entry fills coordinates and time zone.", "खोजते समय परिणाम"},
+    {"经纬度（度分秒）", "Coordinates (DMS)", "निर्देशांक"},
+    {"纬度", "Latitude", "अक्षांश"},
+    {"经度", "Longitude", "देशांतर"},
+    {"时区", "Time Zone", "समय क्षेत्र"},
+    {"手动指定", "Set manually", "मैन्युअल"},
+    {" 小时", " hours", " घंटे"},
+    {"恒星黄道基准", "Sidereal zodiac reference", "सिडेरियल राशि"},
+    {"确定", "OK", "ठीक"},
+    {"取消", "Cancel", "रद्द"},
+    {"N 北纬", "N Latitude", "N"},
+    {"S 南纬", "S Latitude", "S"},
+    {"E 东经", "E Longitude", "E"},
+    {"W 西经", "W Longitude", "W"},
+    {"输入地名后这里显示候选，例如：北京 / 拉哈镇 / Nanning / Paris",
+     "Candidates appear here as you type, e.g. Beijing / Nanning / Paris", "उम्मीदवार यहाँ"},
+    {"未找到「%1」，可直接用这个名字并手工填经纬度",
+     "No match for “%1”; you can keep the name and enter coordinates manually", "%1 नहीं मिला"},
+    {"找到 %1 条，点一下（或按回车）即回填经纬度与时区。",
+     "%1 matches found; click one (or press Enter) to fill coordinates and time zone.", "%1 परिणाम मिले"},
+    {"已选用 %1　时区 %2", "Selected %1　Time zone %2", "चयनित %1　क्षेत्र %2"},
+    {"　人口约 %1", "　Pop. ~%1", "　जनसंख्या ~%1"},
+    {"　（仅有罗马字，可用拼音检索）", "　(Romanized only; searchable by pinyin)", "　(रोमन लिपि)"},
+    {"已手工修改经纬度，地名对应的时区不再套用；如需精确时区，请重新从列表选城市或勾选「手动指定」。",
+     "Coordinates changed manually; the place time zone no longer applies. Select a city again or check “Set manually”.", "निर्देशांक बदले"},
+    {"未选地名，按经度估算，可在下方手动指定",
+     "No place selected; estimated from longitude. Set manually below.", "स्थान नहीं चुना"},
+    {"　（当地夏令时）", "　(local daylight saving)", "　(स्थानीय DST)"},
+    {"坐标超出范围", "Coordinates out of range", "निर्देशांक सीमा से बाहर"},
+    {"纬度需在 ±90°、经度需在 ±180° 之内。", "Latitude must be within ±90°, longitude within ±180°.", "अक्षांश ±90°, देशांतर ±180°"},
+    {"时区超出范围", "Time zone out of range", "समय क्षेत्र सीमा से बाहर"},
+    {"时区偏移需在 -12 至 +14 小时之间。", "Time zone offset must be between -12 and +14 hours.", "ऑफसेट -12 से +14"},
+    {"未找到「%1」。这个名字会原样保留，请手动填写下面的经纬度与时区。",
+     "No match for “%1”. The name will be kept; please fill in coordinates and time zone below.", "%1 नहीं मिला"},
+    {"尚未计算", "Not calculated", "नहीं निकाला गया"},
+    {"主工具栏", "Main Toolbar", "मुख्य टूलबार"},
+    {"无表", "No table", "कोई सारणी नहीं"},
+    {"   [参考日所处]", "   [at reference date]", "   [संदर्भ तिथि पर]"},
+    {"导入失败", "Import Failed", "आयात विफल"},
+    {"保存失败", "Save Failed", "सहेजना विफल"},
+    {"导出失败", "Export Failed", "निर्यात विफल"},
+    {"打印失败", "Print Failed", "प्रिंट विफल"},
+    {"打开星盘", "Open Chart", "कुंडली खोलें"},
+    {"保存星盘", "Save Chart", "कुंडली सहेजें"},
+    {"打印星盘", "Print Chart", "कुंडली प्रिंट करें"},
+    {"已保存到 ", "Saved to ", "सहेजा गया: "},
+    {"已导出 JHD：", "Exported JHD: ", "JHD निर्यात: "},
+    {"已载入「%1」：%2-%3-%4 %5:%6", "Loaded “%1”: %2-%3-%4 %5:%6", "%1 लोड: %2-%3-%4 %5:%6"},
+    {"（JHD 不保存岁差，读取方以自己的设置计算）",
+     "(JHD does not store ayanamsa; the reader computes it with its own setting)",
+     "(JHD में अयनांश नहीं)"},
+    {"还没有可打印的星盘，请先输入出生资料。",
+     "No chart to print yet. Please enter birth data first.", "प्रिंट हेतु कोई कुंडली नहीं"},
+    {"无法初始化打印机。", "Unable to initialize the printer.", "प्रिंटर शुरू नहीं हो सका"},
+    {"行星位置", "Planet Positions", "ग्रह स्थिति"},
+    {"大运", "Mahadasha", "महादशा"},
+    {"中运", "Antardasha", "अंतर्दशा"},
+    {"小运", "Pratyantardasha", "प्रत्यंतर्दशा"},
+    {"参考点：%1　BAV 合计 %2 分（固定值，%3）　列 = 从上升起算的宫位，「宫:星座」= %4\n"
+     "● = 该贡献者在此宫投下 1 个吉点；BAV 单格 0–8。"
+     "SAV 为七张行星 BAV 之和（Lagna 表不计入），恒 337，基准线 28。"
+     "D1 星盘右上角的淡色小数字即该宫 SAV 分数。",
+     "Reference: %1　BAV total %2 (fixed, %3)　Columns = houses from the Ascendant, “house:sign” = %4\n"
+     "● = this contributor casts 1 benefic point in the house; BAV cell 0–8.\n"
+     "SAV is the sum of seven planetary BAVs (Lagna excluded), always 337, baseline 28.\n"
+     "The faint number at the upper-right of a D1 cell is that house's SAV.",
+     "संदर्भ बिंदु: %1　BAV कुल %2"},
+    {"<b>参考 %1</b>　大运 <b>%2</b> %3<br>中运 <b>%4</b> %5<br>"
+     "综合 <b>%6 / %7</b>　行运均分 %8　"
+     "<span style='color:#666'>综合 = 0.40×大运 + 0.20×中运 + 0.40×行运</span>",
+     "<b>Ref %1</b>　Mahadasha <b>%2</b> %3<br>Antardasha <b>%4</b> %5<br>"
+     "Overall <b>%6 / %7</b>　Transit avg %8　"
+     "<span style='color:#666'>Overall = 0.40×Mahadasha + 0.20×Antardasha + 0.40×Transit</span>",
+     "<b>संदर्भ %1</b>"},
+    {"出生地本地曜日（第 %1 日）", "Local weekday at birth (day %1)", "जन्म स्थानीय वार %1"},
+    {"朔望月共 60 个半日支，每 6° 一支", "Synodic month has 60 karana halves, one per 6°", "60 करण, हर 6° एक"},
+    {"<b>星历五支</b>　太阳 %1　月亮 %2　月亮超前 %3　·　岁差 %4 %5　·　时区 UTC%6%7",
+     "<b>Five Panchanga limbs</b>　Sun %1　Moon %2　Moon ahead %3　·　Ayanamsa %4 %5　·　TZ UTC%6%7",
+     "<b>पंचांग पाँच अंग</b>"},
+    {"月亮超前太阳 ", "Moon ahead of Sun ", "चंद्र सूर्य से आगे "},
+    {"月亮恒星黄经 ", "Moon sidereal longitude ", "चंद्र सिडेरियल लंबाई "},
+    {"日月黄经之和 ", "Sum of Sun and Moon longitudes ", "सूर्य+चंद्र लंबाई योग "},
+    // ── 0.63：页内动态生成的表格与说明。这些文本由各 update*() 现算，
+    //    不经过 I18n::apply 的控件遍历，必须在这里登记，生成时套 I18n::tr。
+    {"%1宫", "H%1", "भाव %1"},
+    {"Tithi 月日", "Tithi", "तिथि"},
+    {"Vara 曜日", "Vara", "वार"},
+    {"Nakshatra 月宿", "Nakshatra", "नक्षत्र"},
+    {"Yoga 瑜伽", "Yoga", "योग"},
+    {"Karana 半日支", "Karana", "करण"},
+    {"%1 %2（第 %3 支）", "%1 %2 (limb %3)", "%1 %2 (अंग %3)"},
+    {"%1（第 %2）", "%1 (No. %2)", "%1 (क्रम %2)"},
+    {"%1（%2）", "%1 (%2)", "%1 (%2)"},
+    {"（逆行）", " (retrograde)", " (वक्री)"},
+    {"%1·第%2宫", "%1 · house %2", "%1 · भाव %2"},
+    {"自本命月亮第 %1 宫有%2 行运，按 Vedha 妨碍本宫吉运",
+     "%2 transits house %1 from the natal Moon; Vedha obstructs this house's fortune",
+     "जन्म चंद्र से %1 भाव में %2 का गोचर; वेध बाधा"},
+    {"吉", "Good", "शुभ"},
+    {"平", "Fair", "सम"},
+    {"凶", "Bad", "अशुभ"},
+    {"无", "None", "शून्य"},
+    {"28 线", "28 line", "28 रेखा"},
+    {"（%1 起）", " (from %1)", " (%1 से)"},
+    {"月亮 <b>第%1宿 %2</b>（%3）第 <b>%4</b> pada　出生大运 <b>%5</b>：已过 %6 年，余额 %7 年，"
+     "真实起点 %8<br>参考 %9 所处：%10",
+     "Moon <b>nakshatra %1 %2</b>%3, pada <b>%4</b>　Birth Mahadasha <b>%5</b>: %6 yr elapsed, "
+     "%7 yr remaining, true start %8<br>Reference %9 → %10",
+     "चंद्र <b>नक्षत्र %1 %2</b>%3, पद <b>%4</b>　जन्म महादशा <b>%5</b>: %6 वर्ष व्यतीत, "
+     "%7 शेष, वास्तविक आरंभ %8<br>संदर्भ %9 → %10"},
+    // 岁差中文名（出生资料下拉框与「出生资料 → 岁差」菜单以中文名作键）
+    {"拉希里（Chitrapaksha）", "Lahiri (Chitrapaksha)", "लहिरी (चित्रपक्ष)"},
+    {"拉曼（Raman）", "B.V. Raman", "रमन"},
+    {"克里希那穆提（KP）", "Krishnamurti (KP)", "कृष्णमूर्ति"},
+    {"费根-布拉德利", "Fagan-Bradley", "फेगन-ब्रैडली"},
+    {"真 Chitra", "True Chitra", "सत्य चित्रा"},
+    {"尤克泰斯瓦", "Sri Yukteswar", "युक्तेश्वर"},
+    {"巴辛（J.N. Bhasin）", "J.N. Bhasin", "भासिन"},
+    {"真 Pushya", "True Pushya", "सत्य पुष्य"},
 };
 
 QString lookup(const QString& source, Lang language) {
@@ -424,6 +618,13 @@ void I18n::apply(QWidget* root) {
         menu->setTitle(localized(menu, "title", menu->title(), language));
         for (QAction* action : menu->actions()) translateAction(action, language);
     }
+    // 工具栏 / 停靠窗口的标题只在浮动或自定义时露出，也一并过一遍。
+    for (QToolBar* bar : root->findChildren<QToolBar*>()) {
+        bar->setWindowTitle(localized(bar, "windowTitle", bar->windowTitle(), language));
+    }
+    for (QDockWidget* dock : root->findChildren<QDockWidget*>()) {
+        dock->setWindowTitle(localized(dock, "windowTitle", dock->windowTitle(), language));
+    }
     for (QLabel* label : root->findChildren<QLabel*>()) {
         const QString text = label->text();
         // 富文本里有标签，整体替换会破坏格式；这类文案在构造时就写好目标语言。
@@ -476,4 +677,49 @@ void I18n::apply(QWidget* root) {
             spin->setSuffix(localized(spin, "suffix", spin->suffix(), language));
         }
     }
+}
+
+
+QString I18n::placeLabel(const QString& chineseLabel) {
+    if (language() == Language::Chinese || chineseLabel.isEmpty()) return chineseLabel;
+    // 解析 "城市 · 国家（行政区）"（全角中点 U+00B7 / 半角括号或全角括号）。
+    const QString label = chineseLabel.trimmed();
+    QString city = label;
+    QString country;
+    QString admin;
+    int sep = label.indexOf(QChar(0x00B7));  // ·
+    if (sep > 0) {
+        city = label.left(sep).trimmed();
+        QString rest = label.mid(sep + 1).trimmed();
+        // 行政区：全角（）或半角()
+        int open = rest.indexOf(QChar(0xFF08));  // （
+        int close = rest.indexOf(QChar(0xFF09)); // ）
+        if (open < 0) { open = rest.indexOf('('); close = rest.indexOf(')'); }
+        if (open >= 0) {
+            country = rest.left(open).trimmed();
+            admin = (close > open) ? rest.mid(open + 1, close - open - 1).trimmed() : rest.mid(open + 1).trimmed();
+        } else {
+            country = rest;
+        }
+    }
+    auto pinyin = [](const QString& text) -> QString {
+        if (text.isEmpty()) return QString();
+        const std::string py = jyotish::toPinyin(text.toStdString());
+        if (py.empty()) return text;
+        QString out = QString::fromStdString(py);
+        out[0] = out[0].toUpper();
+        return out;
+    };
+    QString result;
+    if (!jyotish::hasChinese(city.toStdString())) result = city;
+    else result = pinyin(city);
+    if (!country.isEmpty()) {
+        const char* en = jyotish::countryNameEnglish(country.toStdString());
+        result += QString::fromUtf8(" · ") + (en ? QString::fromLatin1(en) : pinyin(country));
+    }
+    if (!admin.isEmpty()) {
+        const char* adminEn = jyotish::countryNameEnglish(admin.toStdString());
+        result += " (" + (adminEn ? QString::fromLatin1(adminEn) : pinyin(admin)) + ")";
+    }
+    return result;
 }

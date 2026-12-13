@@ -25,6 +25,7 @@ struct JaiminiYoga {
     std::string name;
     std::string sanskrit;
     std::string detail;
+    std::string detailEn;  // 英文说明（界面语言非中文时使用）
 };
 
 struct JaiminiReport {

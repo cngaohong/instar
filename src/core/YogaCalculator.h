@@ -8,10 +8,12 @@
 namespace jyotish {
 
 struct YogaEntry {
-    std::string name;       // 中文名（界面按语言改写）
-    std::string sanskrit;   // 梵文转写
-    std::string composition;// 构成条件（中文）
-    std::string verdict;    // 力量 / 说明（中文）
+    std::string name;        // 中文名（界面按语言改写）
+    std::string sanskrit;    // 梵文转写
+    std::string composition; // 构成条件（中文）
+    std::string verdict;     // 力量 / 说明（中文）
+    std::string compositionEn;  // 构成条件（英文，界面语言非中文时使用）
+    std::string verdictEn;      // 力量 / 说明（英文，界面语言非中文时使用）
 };
 
 struct YogaReport {
