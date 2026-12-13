@@ -9,7 +9,9 @@
 | 源码提交 | `81170088fcb6d5d00aa8a7967d50ddd80f48cdc4` |
 | 源码标签 | `v0.6.1` |
 | 成品压缩包 | `instar-win64-v0.6.1-portable.zip` |
-| ZIP SHA-256 | `198a4379c2ecfe98b6239a4d1a058412d941bb6c8f8de81897359ff01e2498e2` |
+| ZIP SHA-256 | `3b9eb49e893c6187564724f4ba60298bbdd7ecc96be28237a11c1bdf8caa827d` |
+| 仓库地址 | https://github.com/cngaohong/instar |
+| 源码标签地址 | https://github.com/cngaohong/instar/tree/v0.6.1 |
 | 包内主程序 | `instar.exe` |
 | 主程序 SHA-256 | `d23c6c542f932dc618f0c3b7dd234f07de13cdae9e2dd2a4aacc4d7a98137205` |
 | 主程序大小 | 1,909,837 字节 |
