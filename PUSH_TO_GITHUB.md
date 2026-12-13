@@ -8,7 +8,7 @@
 - 已排除：`.jys` / `.jhd` 出生档案、build 目录、dist 打包目录、开发截图、第三方压缩包
 - 已新增：`LICENSE`（AGPL-3.0）、`README.md`、`.gitignore`、`RELEASE_MANIFEST.md`
 - 版本标签：`v0.6.1` → 指向源码提交 `8117008`，与便携版成品一一对应
-- 便携版成品已打包：`dist/instar-win64-v0.6.1-portable.zip`（33.2 MB，SHA-256 `198a4379…`）
+- 便携版成品已打包：`dist/instar-win64-v0.6.1-portable.zip`（33.2 MB，SHA-256 `3b9eb49e…`）
 - 提交身份：Yixue <yixue@users.noreply.github.com>（仅本仓库，可随时修改）
 
 ## 源码与成品的对应关系（已核验）
