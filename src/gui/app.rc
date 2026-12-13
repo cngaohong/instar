@@ -1,0 +1,2 @@
+// Windows executable icon: Polaris (pole star). Compiled by windres / rc.
+IDI_ICON1 ICON "app.ico"
