@@ -1,6 +1,6 @@
-# instar（印星）· 吠陀占星工作台
+# instar（印星）· 印度占星 / 吠陀占星工作台（Jyotish · Vedic Astrology）
 
-一个用 C++17 / Qt 6 编写的**离线吠陀占星（Jyotish）桌面工作台**，可计算本命盘、分盘、大运流年、星历与多种瑜伽组合，支持中文 / 英文 / 梵文界面，以及北印度式与南印度式排盘。
+一个用 C++17 / Qt 6 编写的**离线印度占星（Indian astrology）/ 吠陀占星（Vedic astrology / Jyotish）桌面工作台**，可计算本命盘（Kundli / D1）、分盘（Varga）、Vimshottari 大运流年、星历与多种瑜伽组合，支持中文 / 英文 / 梵文界面，以及北印度式与南印度式排盘。适合印占学习者进行命盘分析、合盘比对与 Parashari / Jaimini 体系研究。
 
 > 本项目因作者学习印占而制作，使用 WorkBuddy 辅助开发，首次发布于 2026 年 12 月。
 
