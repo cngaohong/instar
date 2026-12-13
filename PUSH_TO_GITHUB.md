@@ -6,8 +6,16 @@
 
 - 源码目录已初始化 Git 仓库（分支 `main`），首次提交：`2451b14`
 - 已排除：`.jys` / `.jhd` 出生档案、build 目录、dist 打包目录、开发截图、第三方压缩包
-- 已新增：`LICENSE`（AGPL-3.0）、`README.md`、`.gitignore`
+- 已新增：`LICENSE`（AGPL-3.0）、`README.md`、`.gitignore`、`RELEASE_MANIFEST.md`
+- 版本标签：`v0.6.1` → 指向源码提交 `8117008`，与便携版成品一一对应
+- 便携版成品已打包：`dist/instar-win64-v0.6.1-portable.zip`（33.2 MB，SHA-256 `198a4379…`）
 - 提交身份：Yixue <yixue@users.noreply.github.com>（仅本仓库，可随时修改）
+
+## 源码与成品的对应关系（已核验）
+
+- 成品主程序 `instar.exe` 的 SHA-256：`d23c6c54…`，由当前源码直接编译（构建产物与 dist 成品 MD5 均为 `802abb54…`）。
+- 与源码提交 `8117008` 一一对应，详见 `RELEASE_MANIFEST.md`。
+- 昨天 20:19 的旧成品（`7df1c14e…`）功能等价，但其源码文本已被重构覆盖，不作为发布版本。
 
 ## 待办 1：在 GitHub 创建公开仓库
 
@@ -36,7 +44,9 @@ git push -u origin main
 - 打开仓库页面，确认 README 正常显示、LICENSE 被识别为 AGPL-3.0。
 - 检查仓库里**没有**任何 `.jys` / `.jhd` 文件或包含真实出生信息的截图。
 - 在 About 栏补上许可证描述与 Topics（如 `jyotish`、`vedic-astrology`、`qt`、`cpp`）。
-- 可选：创建 Release（v0.6.0），把 `dist/instar-win64` 里的便携版压缩包作为附件上传，方便别人直接下载使用。
+- 推送标签：`git push origin v0.6.1`（让 GitHub 上出现版本节点）。
+- 创建 Release：Tag 选 `v0.6.1`，标题填 `instar v0.6.1`，说明中引用 `RELEASE_MANIFEST.md` 的哈希值。
+- 把 `dist/instar-win64-v0.6.1-portable.zip` 作为附件上传（33.2 MB，GitHub Release 单文件上限 2 GB，可直接传）。这样源码与成品在同一页面，下载者可凭 SHA-256 校验。
 
 ## 可选：修改提交身份
 
