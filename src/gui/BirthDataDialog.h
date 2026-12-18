@@ -41,6 +41,7 @@ private slots:
     void onCoordinatesChanged();
     void onDateTimeChanged();
     void onManualTimezoneToggled(bool manual);
+    void onDaylightSavingToggled(bool checked);
     void accept() override;
 
 private:
@@ -76,13 +77,17 @@ private:
 
     QCheckBox* manualTimezone_ = nullptr;
     QDoubleSpinBox* timezoneSpin_ = nullptr;
+    QCheckBox* daylightSaving_ = nullptr;
     QLabel* timezoneLabel_ = nullptr;
     QComboBox* ayanamsaCombo_ = nullptr;
 
     QString placeLabel_;
     QString timezoneId_;
+    // 标准时偏移（不含夏令时）；夏令时单独由 daylightSaving_ 表示 +1 小时。
     double offsetHours_ = 0.0;
     bool daylightNow_ = false;
+    // 用户（或存档）显式指定过夏令时后，不再被时区库自动检测覆盖。
+    bool daylightManuallySet_ = false;
     bool suppressPlaceSearch_ = false;
     bool updatingCoordinates_ = false;
 };

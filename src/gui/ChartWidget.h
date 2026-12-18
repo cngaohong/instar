@@ -100,6 +100,8 @@ signals:
     void housePicked(int house, bool selected);
     // 在盘面空白处右键：由主窗口弹出排盘/分区/YOGA/设置菜单。
     void blankContextMenu(const QPoint& globalPos);
+    // 在行星上右键：由主窗口弹出「以此行星作为上升排盘」菜单。
+    void planetContextMenu(jyotish::Planet planet, const QPoint& globalPos);
 
 protected:
     void paintEvent(QPaintEvent* event) override;

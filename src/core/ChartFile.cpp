@@ -371,6 +371,10 @@ bool parseKeyValue(const std::string& content, ChartRecord& out, std::string& er
         if (key == "latitude") out.data.latitude = std::atof(value.c_str());
         if (key == "longitude") out.data.longitude = std::atof(value.c_str());
         if (key == "tzOffset") out.data.timezoneHours = std::atof(value.c_str());
+        // 夏令时标记（0/1）。旧存档没有该字段，保持默认 false 以向后兼容。
+        if (key == "daylightSaving") {
+            out.data.daylightSaving = (std::atoi(value.c_str()) != 0 || value == "true");
+        }
         if (key == "ayanamsa") {
             Ayanamsa parsed = Ayanamsa::Lahiri;
             if (ayanamsaFromKey(value, parsed)) out.data.ayanamsa = parsed;
@@ -485,6 +489,7 @@ std::string ChartFile::serialize(const ChartRecord& record) {
     out << "latitude=" << formatNumber(record.data.latitude, 6) << "\n";
     out << "longitude=" << formatNumber(record.data.longitude, 6) << "\n";
     out << "tzOffset=" << formatNumber(record.data.timezoneHours, 4) << "\n";
+    out << "daylightSaving=" << (record.data.daylightSaving ? 1 : 0) << "\n";
     out << "ayanamsa=" << ayanamsaInfo(record.data.ayanamsa).key << "\n";
     return out.str();
 }

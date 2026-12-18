@@ -1102,6 +1102,8 @@ MainWindow::MainWindow(const std::string& ephemerisPath, const std::string& data
     connect(enterSecondButton, &QPushButton::clicked, this, &MainWindow::enterSecondChart);
     connect(chartWidget_, &ChartWidget::blankContextMenu, this,
             &MainWindow::showChartContextMenu);
+    connect(chartWidget_, &ChartWidget::planetContextMenu, this,
+            &MainWindow::showPlanetContextMenu);
 
     calculateChart();
     Theme::apply(this);
@@ -1317,10 +1319,10 @@ void MainWindow::buildMenus() {
     helpMenu->addAction("关于", this, [this] {
         QMessageBox::about(
             this, I18n::tr("关于 instar 印星"),
-            QString("<b>instar · 印星</b> v0.62<br><br>"
+            QString("<b>instar · 印星</b> v0.7<br><br>"
                     "%1<br><br>"
                     "%2<br>%3<br>%4<br>%5")
-                .arg(I18n::tr("一学因学习印占使用Workbuddy制作于2026年12月12日，版本：0.62"))
+                .arg(I18n::tr("一学因学习印占使用Workbuddy制作于2026年12月12日，版本：0.7"))
                 .arg(I18n::tr("星历：Swiss Ephemeris（%1）")
                          .arg(highPrecisionEphemeris_ ? "Swiss .se1" : "Moshier 内置"))
                 .arg(I18n::tr("岁差：%1").arg(
@@ -1477,11 +1479,16 @@ void MainWindow::updateInfoBar() {
                               jyotish::formatDmsAngle(natalChart_.ayanamsa)))
                     : ayanamsaNameForLang(birthData_.ayanamsa);
 
+    QString tag;
+    if (grahaLagnaActive_) {
+        tag = I18n::tr("　【以 %1 为上升】")
+                  .arg(QString::fromStdString(jyotish::planetName(grahaLagnaPlanet_)));
+    }
     infoLabel_->setText(
-        I18n::tr(QString("<b>%1</b>　%2　%3 %4　岁差 %5"))
+        I18n::tr(QString("<b>%1</b>　%2　%3 %4　岁差 %5%6"))
             .arg(dateText,
                  placeLabel_.isEmpty() ? I18n::tr("（未指定地名）") : I18n::placeLabel(placeLabel_),
-                 coordinates, offsetText, ayanamsaText));
+                 coordinates, offsetText, ayanamsaText, tag));
 }
 
 void MainWindow::showShadbalaTab() {
@@ -1553,9 +1560,21 @@ void MainWindow::calculateChart() {
         jyotish::VedicCalculator calculator(ephemerisPath_, birthData_.ayanamsa);
         const jyotish::NatalChart chart = calculator.computeNatalChart(birthData_);
         natalChart_ = chart;
+        // 每次按出生资料重算都回到本命盘：保存原始盘，清除「以行星为上升」派生状态。
+        natalChartOriginal_ = chart;
+        grahaLagnaActive_ = false;
         chartReady_ = true;
         highPrecisionEphemeris_ = calculator.usingHighPrecisionEphemeris();
 
+        refreshChartViews();
+    } catch (const std::exception& error) {
+        QMessageBox::critical(this, "计算失败", error.what());
+    }
+}
+
+void MainWindow::refreshChartViews() {
+    try {
+        const jyotish::NatalChart& chart = natalChart_;
         planetTable_->setRowCount(static_cast<int>(chart.planets.size()));
         for (int row = 0; row < static_cast<int>(chart.planets.size()); ++row) {
             const auto& position = chart.planets[row];
@@ -3049,6 +3068,11 @@ void MainWindow::showChartContextMenu(const QPoint& globalPos) {
     menu.addSeparator();
     menu.addAction(I18n::tr("YOGA"), this, &MainWindow::showYogaTab);
 
+    // 派生盘（以行星为上升）状态下提供恢复入口；非派生时保留但禁用，保持入口可见。
+    auto* restoreAsc = menu.addAction(I18n::tr("恢复本命上升"), this,
+                                      &MainWindow::restoreNatalAscendant);
+    if (!grahaLagnaActive_) restoreAsc->setEnabled(false);
+
     auto* settingsMenu = menu.addMenu(I18n::tr("设置"));
     auto* languageMenu = settingsMenu->addMenu(I18n::tr("语言"));
     const I18n::Language languages[] = {I18n::Language::Chinese, I18n::Language::English,
@@ -3065,6 +3089,62 @@ void MainWindow::showChartContextMenu(const QPoint& globalPos) {
     menu.exec(globalPos);
 }
 
+void MainWindow::showPlanetContextMenu(jyotish::Planet planet, const QPoint& globalPos) {
+    if (!chartReady_) return;
+    QMenu menu(this);
+    menu.addAction(I18n::tr("以此行星为上升排盘 · %1")
+                       .arg(QString::fromStdString(jyotish::planetName(planet))),
+                   this, [this, planet] { setPlanetAsAscendant(planet); });
+    // 「恢复本命上升」常驻菜单：派生时可用，本命态下禁用但可见，避免用户找不到入口。
+    menu.addSeparator();
+    auto* restore = menu.addAction(I18n::tr("恢复本命上升"), this,
+                                   &MainWindow::restoreNatalAscendant);
+    if (!grahaLagnaActive_) restore->setEnabled(false);
+    I18n::applyMenu(&menu);
+    menu.exec(globalPos);
+}
+
+void MainWindow::setPlanetAsAscendant(jyotish::Planet planet) {
+    if (!chartReady_ || planet == jyotish::Planet::Ascendant) return;
+
+    // 在该行星的恒星黄经处设定新的上升点，其余行星位置、出生资料、岁差全部不变。
+    // 宫位随之上移，这正是 Graha Lagna（以某行星为上升）的做法。
+    double planetLongitude = 0.0;
+    bool found = false;
+    for (const auto& position : natalChart_.planets) {
+        if (position.planet == planet) {
+            planetLongitude = position.siderealLongitude;
+            found = true;
+            break;
+        }
+    }
+    if (!found) return;
+
+    if (!grahaLagnaActive_) {
+        // 首次派生：留住本命盘；若已处于派生态，则从原始盘重新派生，避免叠加偏差。
+        natalChartOriginal_ = natalChart_;
+    }
+    grahaLagnaActive_ = true;
+    grahaLagnaPlanet_ = planet;
+    natalChart_ = natalChartOriginal_;
+    natalChart_.ascendantSidereal = planetLongitude;
+
+    // 上升星座随之确定；分盘上升等由 VargaCalculator 依据 natalChart_ 重算。
+    refreshChartViews();
+    if (chartWidget_) {
+        chartWidget_->setAscendantLongitude(natalChart_.ascendantSidereal);
+    }
+}
+
+void MainWindow::restoreNatalAscendant() {
+    if (!chartReady_ || !grahaLagnaActive_) return;
+    natalChart_ = natalChartOriginal_;
+    grahaLagnaActive_ = false;
+    refreshChartViews();
+    if (chartWidget_) {
+        chartWidget_->setAscendantLongitude(natalChart_.ascendantSidereal);
+    }
+}
 
 void MainWindow::setChartStyleByName(const QString& name) {
     const QString key = name.trimmed().toLower();

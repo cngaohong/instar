@@ -197,6 +197,15 @@ int main(int argc, char** argv) {
     check(birthDate->date() == QDate(2026, 3, 15), "birth date accepts a typed year like 2026");
     check(dialog.result().year == 2026, "typed year reaches the result");
 
-    std::cout << "dialog_smoke OK (place search, DMS fill, ayanamsa switch, manual override)\n";
+    // 8) 夏令时勾选框：勾选后 result 带 daylightSaving=true，时区偏移仍是标准时。
+    auto* daylight = need<QCheckBox>(dialog, "daylightSaving");
+    daylight->setChecked(true);
+    check(dialog.result().daylightSaving, "daylight saving checkbox reaches the result");
+    checkNear(dialog.result().timezoneHours, 8.0, 1e-9,
+              "daylight saving keeps timezone offset as standard time");
+    daylight->setChecked(false);
+    check(!dialog.result().daylightSaving, "daylight saving can be turned off");
+
+    std::cout << "dialog_smoke OK (place search, DMS fill, ayanamsa switch, manual override, DST)\n";
     return 0;
 }

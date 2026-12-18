@@ -7,8 +7,10 @@
 #include <vector>
 
 #include <QApplication>
+#include <QContextMenuEvent>
 #include <QElapsedTimer>
 #include <QMouseEvent>
+#include <QObject>
 
 #include "ChartWidget.h"
 #include "core/AstroTypes.h"
@@ -294,6 +296,38 @@ int main(int argc, char** argv) {
         check(south.width() >= north.width(), "南方盘不窄于北方盘");
         check(south.right() < sized.width() && south.bottom() < sized.height(),
               "南方盘不越出控件");
+    }
+
+    // 行星上右键应发出 planetContextMenu 信号；空白处右键发出 blankContextMenu。
+    {
+        ChartWidget menuWidget;
+        menuWidget.resize(1200, 800);
+        menuWidget.setChart(sampleChart());
+        menuWidget.setAscendantLongitude(334.77);
+        menuWidget.grab();
+
+        int planetMenuCount = 0;
+        int blankMenuCount = 0;
+        jyotish::Planet rightClicked = jyotish::Planet::Sun;
+        QObject::connect(&menuWidget, &ChartWidget::planetContextMenu,
+                         [&](jyotish::Planet p, const QPoint&) {
+                             ++planetMenuCount;
+                             rightClicked = p;
+                         });
+        QObject::connect(&menuWidget, &ChartWidget::blankContextMenu,
+                         [&](const QPoint&) { ++blankMenuCount; });
+
+        const QRectF sunRect = menuWidget.planetHitRect(jyotish::Planet::Sun);
+        check(!sunRect.isNull(), "太阳有可命中的热区");
+        QContextMenuEvent sunEvent(QContextMenuEvent::Mouse, sunRect.center().toPoint(),
+                                   sunRect.center().toPoint());
+        QApplication::sendEvent(&menuWidget, &sunEvent);
+        check(planetMenuCount == 1, "行星右键发出 planetContextMenu");
+        check(rightClicked == jyotish::Planet::Sun, "右键携带的是被点中的行星");
+
+        QContextMenuEvent blankEvent(QContextMenuEvent::Mouse, QPoint(2, 2), QPoint(2, 2));
+        QApplication::sendEvent(&menuWidget, &blankEvent);
+        check(blankMenuCount == 1, "空白处右键仍发出 blankContextMenu");
     }
 
     if (failures == 0) {

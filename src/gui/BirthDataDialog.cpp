@@ -180,6 +180,9 @@ BirthDataDialog::BirthDataDialog(const jyotish::BirthData& data, const QString& 
     auto* zoneRow = new QHBoxLayout();
     manualTimezone_ = new QCheckBox(I18n::tr("手动指定"), zoneBox);
     manualTimezone_->setObjectName("manualTimezone");
+    daylightSaving_ = new QCheckBox(I18n::tr("夏令时 (+1小时)"), zoneBox);
+    daylightSaving_->setObjectName("daylightSaving");
+    daylightSaving_->setToolTip(I18n::tr("出生当时当地实行夏令时（钟表拨快 1 小时），勾选后从钟表时间中扣除 1 小时。历史夏令时（如中国 1986–1991）时区库可能不会自动识别，请手动勾选。"));
     timezoneSpin_ = new QDoubleSpinBox(zoneBox);
     timezoneSpin_->setRange(-12.0, 14.0);
     timezoneSpin_->setDecimals(2);
@@ -188,6 +191,7 @@ BirthDataDialog::BirthDataDialog(const jyotish::BirthData& data, const QString& 
     timezoneSpin_->setEnabled(false);
     zoneRow->addWidget(manualTimezone_);
     zoneRow->addWidget(timezoneSpin_);
+    zoneRow->addWidget(daylightSaving_);
     zoneRow->addStretch(1);
     zoneLayout->addLayout(zoneRow);
     timezoneLabel_ = new QLabel(zoneBox);
@@ -223,6 +227,7 @@ BirthDataDialog::BirthDataDialog(const jyotish::BirthData& data, const QString& 
     connect(placeList_, &QListWidget::itemClicked, this,
             [this](QListWidgetItem* item) { onPlaceRowActivated(placeList_->row(item)); });
     connect(manualTimezone_, &QCheckBox::toggled, this, &BirthDataDialog::onManualTimezoneToggled);
+    connect(daylightSaving_, &QCheckBox::toggled, this, &BirthDataDialog::onDaylightSavingToggled);
     connect(dateEdit_, &QDateEdit::dateChanged, this, [this](const QDate&) { onDateTimeChanged(); });
     connect(timeEdit_, &QTimeEdit::timeChanged, this, [this](const QTime&) { onDateTimeChanged(); });
 
@@ -237,6 +242,9 @@ BirthDataDialog::BirthDataDialog(const jyotish::BirthData& data, const QString& 
     }
 
     pushDmsToEditors(data.latitude, data.longitude);
+    // 存档/调用方显式带来的夏令时状态优先于时区库自动检测。
+    daylightManuallySet_ = data.daylightSaving;
+    daylightSaving_->setChecked(data.daylightSaving);
     refreshTimezone();
     I18n::apply(this);
 }
@@ -412,29 +420,50 @@ void BirthDataDialog::onManualTimezoneToggled(bool manual) {
     refreshTimezone();
 }
 
+void BirthDataDialog::onDaylightSavingToggled(bool checked) {
+    // 用户（或程序）显式改动过夏令时开关，之后不再被时区库自动检测结果覆盖。
+    daylightManuallySet_ = true;
+    Q_UNUSED(checked);
+    refreshTimezone();
+}
+
 void BirthDataDialog::refreshTimezone() {
+    bool dstFromZone = false;
     if (manualTimezone_->isChecked()) {
+        // 手动时区填写的是标准时偏移，夏令时由独立勾选框叠加。
         offsetHours_ = timezoneSpin_->value();
-        updateTimezoneLabel(static_cast<int>(std::lround(offsetHours_ * 3600.0)), false, I18n::tr("手动指定"));
-        return;
-    }
-
-    QTimeZone zone;
-    if (!timezoneId_.isEmpty()) zone = QTimeZone(timezoneId_.toUtf8());
-
-    if (zone.isValid()) {
-        const QDateTime local(dateEdit_->date(), timeEdit_->time(), zone);
-        offsetHours_ = local.offsetFromUtc() / 3600.0;
-        daylightNow_ = zone.isDaylightTime(local);
-        updateTimezoneLabel(local.offsetFromUtc(), daylightNow_, timezoneId_);
     } else {
-        // 没有地名时按经度估算（每 15° 一小时），并提示用户可手动指定。
-        offsetHours_ = std::round(longitudeFromEditors() / 15.0);
-        daylightNow_ = false;
-        updateTimezoneLabel(static_cast<int>(std::lround(offsetHours_ * 3600.0)), false,
-                            I18n::tr("未选地名，按经度估算，可在下方手动指定"));
+        QTimeZone zone;
+        if (!timezoneId_.isEmpty()) zone = QTimeZone(timezoneId_.toUtf8());
+        if (zone.isValid()) {
+            const QDateTime local(dateEdit_->date(), timeEdit_->time(), zone);
+            // 用标准时偏移（不含夏令时），再由勾选框显式决定是否 +1 小时。
+            // 注意：Qt 的时区库未必识别历史夏令时（如中国 1986-1991），所以不依赖
+            // offsetFromUtc() 的自动结果作为唯一依据。
+            offsetHours_ = zone.standardTimeOffset(local) / 3600.0;
+            dstFromZone = zone.isDaylightTime(local);
+        } else {
+            // 没有地名时按经度估算（每 15° 一小时），并提示用户可手动指定。
+            offsetHours_ = std::round(longitudeFromEditors() / 15.0);
+        }
+        if (!timezoneSpin_->hasFocus()) timezoneSpin_->setValue(offsetHours_);
     }
-    if (!timezoneSpin_->hasFocus()) timezoneSpin_->setValue(offsetHours_);
+
+    // 夏令时：优先保留用户/存档的显式选择；否则跟随时区库的自动检测。
+    if (!daylightManuallySet_) {
+        const bool blocked = daylightSaving_->blockSignals(true);
+        daylightSaving_->setChecked(dstFromZone);
+        daylightSaving_->blockSignals(blocked);
+    }
+    daylightNow_ = daylightSaving_->isChecked();
+
+    const double effective = offsetHours_ + (daylightNow_ ? 1.0 : 0.0);
+    const QString note = manualTimezone_->isChecked()
+                             ? I18n::tr("手动指定")
+                             : (timezoneId_.isEmpty()
+                                    ? I18n::tr("未选地名，按经度估算，可在下方手动指定")
+                                    : timezoneId_);
+    updateTimezoneLabel(static_cast<int>(std::lround(effective * 3600.0)), daylightNow_, note);
 }
 
 void BirthDataDialog::updateTimezoneLabel(int offsetSeconds, bool daylight, const QString& note) {
@@ -472,8 +501,8 @@ jyotish::BirthData BirthDataDialog::result() const {
     data.second = time.second();
     data.latitude = latitudeFromEditors();
     data.longitude = longitudeFromEditors();
-    data.timezoneHours = offsetHours_;
-    data.daylightSaving = false;  // 偏移量已包含夏令时
+    data.timezoneHours = offsetHours_;  // 标准时偏移，不含夏令时
+    data.daylightSaving = daylightSaving_->isChecked();
     data.place = placeEdit_->text().trimmed().toStdString();
     data.ayanamsa = static_cast<jyotish::Ayanamsa>(ayanamsaCombo_->currentData().toInt());
     return data;

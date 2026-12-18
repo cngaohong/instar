@@ -99,6 +99,7 @@ int main(int argc, char** argv) {
     native.data.latitude = 39.9042;
     native.data.longitude = 116.4074;
     native.data.timezoneHours = 8.0;
+    native.data.daylightSaving = true;
     native.data.place = "北京";
     native.data.ayanamsa = Ayanamsa::Krishnamurti;
     native.country = "中国";
@@ -115,6 +116,7 @@ int main(int argc, char** argv) {
     checkNear(reloaded.data.latitude, 39.9042, 1e-6, "native latitude round trip");
     checkNear(reloaded.data.longitude, 116.4074, 1e-6, "native longitude round trip");
     checkNear(reloaded.data.timezoneHours, 8.0, 1e-6, "native timezone round trip");
+    check(reloaded.data.daylightSaving, "native daylight saving round trip");
     check(reloaded.data.ayanamsa == Ayanamsa::Krishnamurti, "native ayanamsa round trip");
     check(reloaded.name == "测试盘", "native name round trip");
 

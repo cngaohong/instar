@@ -82,6 +82,8 @@ public:
 
 private slots:
     void calculateChart();
+    // 依据当前 natalChart_ 刷新所有下游视图（本命盘与派生盘共用）。
+    void refreshChartViews();
     void updateVarga();
     void updateTransit();
 
@@ -130,6 +132,10 @@ private:
     void openSecondChart();
     void enterSecondChart();
     void showChartContextMenu(const QPoint& globalPos);
+    // 星盘上右键行星：以该行星的恒星黄经作为上升点重新排盘（Graha Lagna）。
+    void showPlanetContextMenu(jyotish::Planet planet, const QPoint& globalPos);
+    void setPlanetAsAscendant(jyotish::Planet planet);
+    void restoreNatalAscendant();
 
     // 出生资料（由出生资料对话框编辑）
     jyotish::BirthData birthData_;
@@ -202,6 +208,10 @@ private:
     void syncEpheDayRange();
 
     jyotish::NatalChart natalChart_;
+    // 以行星为上升的派生盘：保存原始本命盘以便恢复，并记录作为上升的行星。
+    jyotish::NatalChart natalChartOriginal_;
+    bool grahaLagnaActive_ = false;
+    jyotish::Planet grahaLagnaPlanet_ = jyotish::Planet::Sun;
     std::string ephemerisPath_;
     std::string dataPath_;
     bool chartReady_ = false;

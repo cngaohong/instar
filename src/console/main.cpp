@@ -157,6 +157,7 @@ int run(int argc, char** argv) {
     bool haveTimezone = false;
     bool timezoneFromPlace = false;
     bool placeHasDaylight = false;
+    bool dstRequested = false;
     double latitudeValue = 0.0;
     double longitudeValue = 0.0;
     double timezoneValue = 0.0;
@@ -205,6 +206,8 @@ int run(int argc, char** argv) {
         } else if (arg.rfind("--tz=", 0) == 0) {
             timezoneValue = std::stod(arg.substr(5));
             haveTimezone = true;
+        } else if (arg == "--dst") {
+            dstRequested = true;
         } else {
             positional.push_back(arg);
         }
@@ -285,6 +288,7 @@ int run(int argc, char** argv) {
         timezoneFromPlace = false;
     }
     data.ayanamsa = ayanamsa;
+    data.daylightSaving = dstRequested;
 
     try {
         const std::string ephePath = defaultEphemerisPath(argc > 0 ? argv[0] : "");
@@ -309,6 +313,7 @@ int run(int argc, char** argv) {
             std::snprintf(zoneText, sizeof(zoneText), "UTC%s%02d:%02d", offset < 0 ? "-" : "+",
                           totalMinutes / 60, totalMinutes % 60);
             std::cout << "Timezone: " << zoneText;
+            if (data.daylightSaving) std::cout << "  (+1h 夏令时)";
             if (!zoneId.empty()) {
                 std::cout << "  " << zoneId;
                 std::cout << (timezoneFromPlace ? (placeHasDaylight ? " (夏令时)" : " (标准时)")

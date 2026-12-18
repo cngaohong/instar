@@ -725,12 +725,19 @@ void ChartWidget::leaveEvent(QEvent* event) {
 }
 
 void ChartWidget::contextMenuEvent(QContextMenuEvent* event) {
-    // 只在盘面空白处弹出；行星与宫位数字上保留原有的点选交互。
+    // 宫位数字上保留原有的点选交互，不弹菜单。
     for (int house = 1; house <= 12; ++house) {
         if (numberRects_[house - 1].contains(event->pos())) return;
     }
+    // 行星上右键：弹出「以此行星作为上升排盘」菜单。
     for (const Placed& item : placed_) {
-        if (item.rect.contains(event->pos())) return;
+        if (!item.rect.contains(event->pos())) continue;
+        if (item.planet == jyotish::Planet::Ascendant) {
+            // 上升点本身作为上升没有意义，落回空白菜单。
+            break;
+        }
+        emit planetContextMenu(item.planet, event->globalPos());
+        return;
     }
     emit blankContextMenu(event->globalPos());
 }
